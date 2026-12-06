@@ -5,7 +5,13 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
 const root = path.resolve(import.meta.dirname, '..');
-const directory = path.join(root, 'extras/wallpaper/app');
+const source = path.join(root, 'extras/wallpaper/app');
+const directory = path.join(root, '.build/wallpaper-app');
+await fs.rm(directory, { recursive: true, force: true });
+await fs.cp(source, directory, { recursive: true });
+await import('./art-assets.mjs');
+const { packageArt } = await import('./art-package.mjs');
+await packageArt(root, directory);
 const manifest = JSON.parse(await fs.readFile(path.join(directory, 'appinfo.json'), 'utf8'));
 if (manifest.id !== 'com.airecken.luma.wallpaper' || manifest.type !== 'web') {
   throw new Error('Unexpected wallpaper app identity');

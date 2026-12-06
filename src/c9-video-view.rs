@@ -71,15 +71,10 @@ pub fn menu(out: &mut Scene, state: &State, _assets: &Assets) {
     } else {
         "Shuffle: Off"
     };
-    let idle = if state.preferences.screensaver_minutes == 0 {
-        "Idle: Off".into()
-    } else {
-        format!("Idle: {} min", state.preferences.screensaver_minutes)
-    };
     for (n, (action, label)) in [
         (1, mode),
         (4, shuffle),
-        (5, idle.as_str()),
+        (9, "Screensaver settings"),
         (2, "Full screen"),
     ]
     .into_iter()
@@ -138,4 +133,73 @@ pub fn menu(out: &mut Scene, state: &State, _assets: &Assets) {
     );
     button(out, state, 7, "Next page", Rect::new(742., 852., 284., 64.));
     button(out, state, 8, "Close", Rect::new(1046., 852., 436., 64.));
+}
+
+pub fn screensaver(out: &mut Scene, state: &State, _assets: &Assets) {
+    out.draw.push(Draw::Clip(None));
+    out.controls.clear();
+    let panel = Rect::new(400., 108., 1120., 872.);
+    out.shape(Rect::new(0., 0., 1920., 1080.), 0., c(0x080b12, 0.75));
+    out.modal_surface(panel, 28.);
+    out.modal = Some(panel);
+    out.text(
+        "Screensaver",
+        Rect::new(438., 140., 1000., 48.),
+        text(32., 650, 0.),
+        WHITE,
+        false,
+    );
+    let p = &state.preferences;
+    let rows = [
+        (
+            20,
+            format!(
+                "Mode: {}",
+                if p.screensaver_mode == crate::model::ScreensaverMode::Art {
+                    "Art gallery"
+                } else {
+                    "Video"
+                }
+            ),
+        ),
+        (21, format!("Art collection: {}", p.art_collection.label())),
+        (
+            5,
+            if p.screensaver_minutes == 0 {
+                "Idle timer: Off".into()
+            } else {
+                format!("Idle timer: {} min", p.screensaver_minutes)
+            },
+        ),
+        (
+            22,
+            format!("Change artwork: every {} seconds", p.art_interval),
+        ),
+        (
+            23,
+            format!(
+                "Artwork labels & explanation: {}",
+                if p.art_labels { "18 seconds" } else { "Off" }
+            ),
+        ),
+        (
+            24,
+            format!(
+                "Automatic matte: {}",
+                if p.art_matte { "On" } else { "Off" }
+            ),
+        ),
+        (27, "Browse art: artists, collections, tags & colors".into()),
+        (25, "Preview screensaver".into()),
+        (26, "Back".into()),
+    ];
+    for (index, (action, label)) in rows.into_iter().enumerate() {
+        button(
+            out,
+            state,
+            action,
+            &label,
+            Rect::new(438., 210. + index as f32 * 84., 1044., 64.),
+        );
+    }
 }

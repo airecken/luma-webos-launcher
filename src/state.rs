@@ -75,6 +75,10 @@ pub enum Page {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub enum Target {
     C9Video(usize),
+    NewsItem(usize),
+    NewsNext,
+    NewsPrevious,
+    NewsEdition,
     MarketSymbol(HomeWidget),
     MarketCurrency,
     Nav(usize),
@@ -181,24 +185,52 @@ pub struct Control {
 #[derive(Clone, Debug)]
 pub enum Overlay {
     C9Video,
-    UpdateConfirmation { version: String },
+    C9Screensaver,
+    NewsDetail {
+        item: crate::news::Headline,
+        qr: Option<Box<crate::companion::Session>>,
+        restore: Target,
+    },
+    UpdateConfirmation {
+        version: String,
+    },
     Inputs,
     Settings,
-    Options { id: String, restore: Target },
-    Delete { id: String, restore: Target },
-    Recents { restore: Target },
+    Options {
+        id: String,
+        restore: Target,
+    },
+    Delete {
+        id: String,
+        restore: Target,
+    },
+    Recents {
+        restore: Target,
+    },
     Keyboard,
     SystemKeyboard,
     WallpaperUpload,
     TileEditor,
-    BackgroundOptions { id: String, restore: Target },
-    BackgroundDelete { id: String, restore: Target },
-    WidgetOptions { cell: usize },
-    WidgetCatalog { cell: usize, restore: Target },
+    BackgroundOptions {
+        id: String,
+        restore: Target,
+    },
+    BackgroundDelete {
+        id: String,
+        restore: Target,
+    },
+    WidgetOptions {
+        cell: usize,
+    },
+    WidgetCatalog {
+        cell: usize,
+        restore: Target,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub enum Subpage {
+    News,
     Market(HomeWidget),
     WidgetPosition(HomeWidget),
     Greeting,
@@ -270,6 +302,9 @@ pub const KEYS: [&str; 40] = [
 ];
 
 pub struct State {
+    pub screensaver_preview: bool,
+    pub art_browser: bool,
+    pub news: crate::news::News,
     pub video_frame_ready: bool,
     pub video_fullscreen: bool,
     pub c9_video_page: usize,
@@ -384,6 +419,9 @@ impl State {
             update: crate::update::InstallStatus::default(),
             panel_started: None,
             weather: weather::Weather::default(),
+            news: crate::news::News::default(),
+            screensaver_preview: false,
+            art_browser: false,
             markets: crate::markets::Markets::default(),
             active_weather: HomeWidget::Weather,
             widget_position_cell: 0,
@@ -1416,6 +1454,7 @@ impl State {
                 self.subpage = Some(Subpage::Greeting);
                 Target::DateFormat
             }
+            Some(Subpage::News) => Target::ConfigureWidget(HomeWidget::News),
             Some(Subpage::Weather) => {
                 Target::WidgetCell(self.preferences.widget_position(self.active_weather).cell())
             }
@@ -1475,6 +1514,40 @@ impl State {
     pub fn direction(&mut self, direction: Direction, controls: &[Control]) -> Vec<Effect> {
         self.pointer = false;
         self.dirty = true;
+        if self.overlay.is_none() && self.page == Page::Home && self.preferences.show_news {
+            if matches!(self.focus, Target::App(_)) && matches!(direction, Direction::Up) {
+                self.focus(Target::NewsItem(self.news.page * 2), controls);
+                return vec![];
+            }
+            if let Target::NewsItem(index) = self.focus {
+                match direction {
+                    Direction::Left => {
+                        self.news.previous();
+                        self.focus(Target::NewsItem(self.news.page * 2), controls);
+                    }
+                    Direction::Right => {
+                        self.news.next();
+                        self.focus(Target::NewsItem(self.news.page * 2), controls);
+                    }
+                    Direction::Up if index % 2 == 1 => {
+                        self.focus(Target::NewsItem(index - 1), controls)
+                    }
+                    Direction::Up => self.focus(
+                        if self.preferences.background == "video" {
+                            Target::C9Video(3)
+                        } else {
+                            self.first_input_target()
+                        },
+                        controls,
+                    ),
+                    Direction::Down if index % 2 == 0 && index + 1 < self.news.items.len() => {
+                        self.focus(Target::NewsItem(index + 1), controls)
+                    }
+                    Direction::Down => self.focus(self.first_content(), controls),
+                }
+                return vec![];
+            }
+        }
         if self.overlay.is_none()
             && self.page == Page::Home
             && self.preferences.background == "video"
@@ -1786,6 +1859,7 @@ impl State {
                 }
             }
             let setting_rows: Option<&[Target]> = match self.subpage {
+                Some(Subpage::News) => Some(&[Target::NewsEdition]),
                 Some(Subpage::Market(kind)) if kind.kind() == HomeWidget::Crypto => {
                     Some(&[Target::MarketSymbol(kind), Target::MarketCurrency])
                 }
@@ -2723,6 +2797,32 @@ impl State {
     }
 
     pub fn activate(&mut self) -> Vec<Effect> {
+        match self.focus {
+            Target::NewsNext => {
+                self.news.next();
+                return vec![];
+            }
+            Target::NewsPrevious => {
+                self.news.previous();
+                return vec![];
+            }
+            Target::NewsEdition => {
+                self.preferences.news_edition = self.preferences.news_edition.next();
+                return vec![Effect::Save];
+            }
+            Target::NewsItem(index) => {
+                if let Some(item) = self.news.items.get(index).cloned() {
+                    self.overlay = Some(Overlay::NewsDetail {
+                        qr: crate::news::article_qr(&item.link),
+                        item,
+                        restore: self.focus.clone(),
+                    });
+                    self.focus = Target::CloseDialog;
+                }
+                return vec![];
+            }
+            _ => {}
+        }
         if let Target::C9Video(action) = self.focus {
             return crate::c9_video::activate(self, action);
         }
@@ -3034,12 +3134,14 @@ impl State {
                 }
                 self.subpage = Some(match widget.kind() {
                     HomeWidget::Greeting => Subpage::Greeting,
+                    HomeWidget::News => Subpage::News,
                     HomeWidget::Weather => Subpage::Weather,
                     HomeWidget::Crypto | HomeWidget::Stocks => Subpage::Market(widget),
                     _ => unreachable!(),
                 });
                 self.focus = match widget.kind() {
                     HomeWidget::Greeting => Target::DateToggle,
+                    HomeWidget::News => Target::NewsEdition,
                     HomeWidget::Weather => Target::WeatherLocation,
                     HomeWidget::Crypto | HomeWidget::Stocks => Target::MarketSymbol(widget),
                     _ => unreachable!(),
@@ -3437,7 +3539,8 @@ impl State {
                         }
                     }
                     Some(
-                        Subpage::WeatherLocation
+                        Subpage::News
+                        | Subpage::WeatherLocation
                         | Subpage::Market(_)
                         | Subpage::Greeting
                         | Subpage::Clock
@@ -3607,6 +3710,18 @@ impl State {
     }
 
     pub fn back(&mut self) -> Vec<Effect> {
+        if let Some(Overlay::NewsDetail { restore, .. }) = self.overlay.clone() {
+            self.overlay = None;
+            self.focus = restore;
+            self.dirty = true;
+            return vec![];
+        }
+        if matches!(self.overlay, Some(Overlay::C9Screensaver)) {
+            self.overlay = Some(Overlay::C9Video);
+            self.focus = Target::C9Video(9);
+            self.dirty = true;
+            return vec![];
+        }
         if matches!(self.overlay, Some(Overlay::C9Video)) {
             self.overlay = None;
             self.focus = if self.page == Page::Settings {

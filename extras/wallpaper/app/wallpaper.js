@@ -34,6 +34,7 @@ function leave() {
   leaving = true;
   clearTimeout(playTimer);
   clearTimeout(errorTimer);
+  artStop();
   video.pause();
   luna(
     'luna://com.webos.applicationManager/launch',
@@ -48,6 +49,7 @@ function leave() {
   );
 }
 function failed() {
+  if (artActive) return;
   if (leaving || document.hidden) return;
   notice.textContent = 'Background could not play. Returning to Luma…';
   clearTimeout(errorTimer);
@@ -76,6 +78,15 @@ function start() {
   } catch (ignore) {
     void ignore;
   }
+  clearTimeout(playTimer);
+  clearTimeout(errorTimer);
+  artStop();
+  leaving = false;
+  if (params.mode === 'art') {
+    artStart(params);
+    return;
+  }
+  video.style.display = 'block';
   var supplied = params.clips || [{ url: params.url, title: params.title }];
   clips = [];
   if (Array.isArray(supplied))
@@ -113,21 +124,31 @@ window.wallpaperState = function () {
 };
 video.addEventListener('error', failed);
 video.addEventListener('ended', function () {
-  if (leaving || document.hidden || clips.length < 2) return;
+  if (artActive || leaving || document.hidden || clips.length < 2) return;
   index = shuffle
     ? (index + 1 + Math.floor(Math.random() * (clips.length - 1))) % clips.length
     : (index + 1) % clips.length;
   openClip(0);
 });
 document.addEventListener('keydown', function (event) {
+  if (artBrowserKey(event)) {
+    event.preventDefault();
+    return;
+  }
+  if (artBrowserVisible && event.target && event.target.tagName === 'INPUT') return;
   event.preventDefault();
   leave();
 });
-document.addEventListener('click', leave);
-document.addEventListener('mousewheel', leave);
+document.addEventListener('click', function () {
+  if (!artBrowserVisible && !artBrowserSession) leave();
+});
+document.addEventListener('mousewheel', function () {
+  if (!artBrowserSession) leave();
+});
 document.addEventListener('webOSRelaunch', start);
 document.addEventListener('visibilitychange', function () {
   if (document.hidden) {
+    artStop();
     clearTimeout(playTimer);
     clearTimeout(errorTimer);
     video.pause();

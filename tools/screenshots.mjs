@@ -26,6 +26,8 @@ const configuration = {
   hour_24: false,
   show_home_names: false,
   show_weather: true,
+  show_news: true,
+  news_position: { column: 0, row: 1 },
   weather_location: {
     name: 'Vienna',
     region: 'Vienna',
@@ -118,6 +120,8 @@ const captures = weatherIconPreviews
         : [
             ['home', 'home'],
             ['video-background-settings', 'settings,down,down,down,right,down'],
+            ['c9-video-settings', 'settings,down,down,down,right,down,enter'],
+            ['c9-art-settings', 'settings,down,down,down,right,down,enter,right,right,enter'],
             ['weather-setup', 'home,up,down'],
             ['apps', 'apps,down'],
             ['settings', 'settings'],
@@ -189,6 +193,29 @@ try {
             is_day: false,
           })),
         },
+      }),
+    );
+    await fs.writeFile(
+      path.join(temporary, 'preferences.news.json'),
+      JSON.stringify({
+        edition: 'US',
+        at: Math.floor(Date.now() / 1000),
+        items: [
+          {
+            title: 'Museum opens a new exhibition of landscape painting',
+            source: 'Sample news',
+            summary: 'An offline example of the article detail view.',
+            link: 'https://example.com/arts',
+            published_at: Math.floor(Date.now() / 1000) - 600,
+          },
+          {
+            title: 'New research explores how cities can create more green space',
+            source: 'Sample news',
+            summary: 'An offline example headline for documentation.',
+            link: 'https://example.com/science',
+            published_at: Math.floor(Date.now() / 1000) - 1800,
+          },
+        ],
       }),
     );
     run(binary, [

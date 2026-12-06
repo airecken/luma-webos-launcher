@@ -4,6 +4,7 @@ var HOME = ['com.webos.app.home', 'com.webos.app.fullhome'];
 var LAUNCHER = 'com.denisefremov.luma';
 var FLAG = '/tmp/lumen-c9-native-home';
 var GALLERY = 'com.ammar027.lumen.gallery.c9test';
+var WALLPAPER = 'com.airecken.luma.wallpaper';
 var SAVER = 'com.webos.app.screensaver';
 function createRouter(deps) {
   var showing = false,
@@ -57,14 +58,19 @@ function createSaverRouter(deps) {
     }
     if (showing) return;
     showing = true;
-    if (!deps.enabled() || !deps.installed()) return;
     var cards = windows.filter(function (w) {
       return w.windowType === '_WEBOS_WINDOW_TYPE_CARD';
     });
     var previous = cards.length ? cards[cards.length - 1].appId : LAUNCHER;
+    if (previous === WALLPAPER) {
+      deps.closeNative();
+      deps.log('Kept Luma art/video visible over the native idle saver');
+      return;
+    }
+    if (!deps.enabled() || !deps.installed()) return;
     if (previous === GALLERY) {
       deps.closeNative();
-      deps.log('Kept Gallery visible over the native idle saver');
+      deps.log('Kept art/video screensaver visible over the native idle saver');
       return;
     }
     var thisGeneration = generation;

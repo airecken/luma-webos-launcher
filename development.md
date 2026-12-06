@@ -1568,3 +1568,21 @@ synchronization, copied recovery files, protected uninstall rejection, and compl
 new disposable test app through status 31. The previous build, preferences and integration policy
 were restored after testing. Manifest takeover on webOS 10/11 is covered by fixtures, but was not
 tested on hardware in this run; standby and cold boot were not tested.
+
+## Personal C9 News and art browser
+
+The Google News widget is `HomeWidget::News`, with a 4×2 grid footprint and
+per-installation `show_news`, `news_position` and `news_edition` preferences.
+`src/news.rs` owns bounded RSS parsing, worker requests and the edition cache;
+no HTTP runs on SDL. `src/news-view.rs` reuses native draw/text/QR helpers.
+
+Art settings persist `screensaver_mode`, `art_collection`, `art_interval`,
+`art_labels` and `art_matte`. The native C9 runtime launches the existing
+wallpaper companion with a small public settings payload. The companion's art
+renderer/browser uses ES5, a local metadata catalog, local study art and
+on-demand Reframed images. Browse selections and favorites use its own local
+storage. Pure filtering, lifecycle/error paths and native timer routing have
+fixtures in `tests/art-screensaver.test.mjs`; source refresh and data packaging
+are documented in `extras/art/README.md`. Preserve the old Gallery app and
+root flags when deploying this update; only the companion protection in the
+existing Home router needs the matching source update.

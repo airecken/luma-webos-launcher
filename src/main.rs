@@ -3,6 +3,7 @@ mod c9_video;
 #[cfg(all(feature = "webos", target_os = "linux", target_arch = "arm"))]
 mod hw_wallpaper;
 mod native_wallpaper;
+mod news;
 mod video_catalog;
 // Used by the TV build's Home lifecycle; the host build compiles it for its tests.
 #[cfg(all(feature = "webos", target_os = "linux"))]
@@ -847,6 +848,17 @@ fn run() -> Result<(), String> {
     )?;
     let platform = Platform::new(webos);
     let webhook_service = webhook::Service::new();
+    let news_cache = preferences_path.with_extension("news.json");
+    state.news = news::load_cache(
+        &news_cache,
+        state.preferences.news_edition,
+        OffsetDateTime::now_utc().unix_timestamp(),
+    );
+    let news_service = news::Service::new(
+        options.weather_test_server.as_deref(),
+        webos || options.script.is_empty() || options.weather_test_server.is_some(),
+        news_cache,
+    )?;
     let update_service = update::Service::new(public_update_checks);
     effects(
         vec![Effect::Refresh],
@@ -1193,7 +1205,22 @@ fn run() -> Result<(), String> {
         &assets,
         options.time.unwrap_or_else(OffsetDateTime::now_utc),
     );
+    let mut blocks_native_saver = false;
     while running {
+        // While Home owns an idle timer, suppress LG's competing timer only for
+        // this foreground SDL app. Other apps retain their own idle policy.
+        let block = webos
+            && visible
+            && state.page == state::Page::Home
+            && state.preferences.screensaver_minutes > 0;
+        if block != blocks_native_saver {
+            if block {
+                video.disable_screen_saver();
+            } else {
+                video.enable_screen_saver();
+            }
+            blocks_native_saver = block;
+        }
         c9_video.tick(&mut state, &platform, visible && presented > 0);
         let frame_started = Instant::now();
         let now = options
@@ -1529,6 +1556,17 @@ fn run() -> Result<(), String> {
             &weather_service,
             &mut extra_weather_services,
             visible,
+        );
+        state.dirty |= news_service.tick(
+            &mut state.news,
+            &state.preferences,
+            visible && state.page == state::Page::Home,
+            state.overlay.is_none()
+                && !matches!(
+                    state.focus,
+                    Target::NewsItem(_) | Target::NewsNext | Target::NewsPrevious
+                ),
+            OffsetDateTime::now_utc().unix_timestamp(),
         );
         state.dirty |= state.markets.tick(
             &market_service,
@@ -2135,6 +2173,17 @@ fn run() -> Result<(), String> {
             &weather_service,
             &mut extra_weather_services,
             visible,
+        );
+        state.dirty |= news_service.tick(
+            &mut state.news,
+            &state.preferences,
+            visible && state.page == state::Page::Home,
+            state.overlay.is_none()
+                && !matches!(
+                    state.focus,
+                    Target::NewsItem(_) | Target::NewsNext | Target::NewsPrevious
+                ),
+            OffsetDateTime::now_utc().unix_timestamp(),
         );
         state.dirty |= state.markets.tick(
             &market_service,

@@ -1171,3 +1171,70 @@ fn video_settings_live_in_background_and_remote_can_reach_them() {
         Some(crate::state::Overlay::C9Video)
     ));
 }
+
+#[test]
+fn news_is_a_movable_widget_with_remote_details_and_edition_settings() {
+    use crate::model::{HomeWidget, WidgetPosition};
+    let mut state = configured();
+    state.preferences.show_news = true;
+    state.preferences.news_position = WidgetPosition { column: 0, row: 1 };
+    assert!(
+        state
+            .preferences
+            .can_place_widget(HomeWidget::News, state.preferences.news_position)
+    );
+    state.news.items = vec![crate::news::Headline {
+        title: "A headline".into(),
+        source: "Outlet".into(),
+        summary: "Explanation".into(),
+        link: "https://example.com/story".into(),
+        published_at: None,
+    }];
+    state.open(0);
+    state.focus = state.first_content();
+    state.direction(Direction::Up, &controls(&state));
+    assert_eq!(state.focus, Target::NewsItem(0));
+    state.activate();
+    assert!(matches!(
+        state.overlay,
+        Some(crate::state::Overlay::NewsDetail { .. })
+    ));
+    assert!(
+        scene(&state)
+            .draw
+            .iter()
+            .any(|draw| matches!(draw,Draw::Text(text,..) if text=="Explanation"))
+    );
+    state.back();
+    assert_eq!(state.focus, Target::NewsItem(0));
+    state.focus = Target::ConfigureWidget(HomeWidget::News);
+    state.activate();
+    assert_eq!(state.subpage, Some(Subpage::News));
+    assert_eq!(state.focus, Target::NewsEdition);
+    state.activate();
+    assert_eq!(state.preferences.news_edition, crate::news::Edition::Gb);
+}
+
+#[test]
+fn screensaver_settings_preserve_video_background_and_preview_selected_mode() {
+    let mut state = configured();
+    state.preferences.background = "video".into();
+    crate::c9_video::activate(&mut state, 9);
+    assert!(matches!(
+        state.overlay,
+        Some(crate::state::Overlay::C9Screensaver)
+    ));
+    crate::c9_video::activate(&mut state, 20);
+    assert_eq!(
+        state.preferences.screensaver_mode,
+        crate::model::ScreensaverMode::Art
+    );
+    crate::c9_video::activate(&mut state, 25);
+    assert!(state.screensaver_preview);
+    assert!(state.overlay.is_none());
+    assert_eq!(state.preferences.background, "video");
+    let params = crate::native_wallpaper::art_params(&state.preferences);
+    assert_eq!(params["mode"], "art");
+    assert_eq!(params["collection"], "reframed");
+    assert!(params.get("weather_location").is_none());
+}

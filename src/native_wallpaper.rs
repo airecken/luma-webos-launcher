@@ -21,6 +21,12 @@ pub fn launch_params(preferences: &Preferences) -> Option<Value> {
     Some(json!({"clips": clips, "index": index, "shuffle": preferences.video_shuffle}))
 }
 
+pub fn art_params(preferences: &Preferences) -> Value {
+    json!({"mode":"art", "collection":preferences.art_collection,
+        "interval":preferences.art_interval.clamp(30,600), "labels":preferences.art_labels,
+        "matte":preferences.art_matte, "shuffle":preferences.video_shuffle})
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

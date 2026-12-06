@@ -3,6 +3,8 @@
 mod c9_video_view;
 #[path = "hourly-weather-view.rs"]
 mod hourly_weather_view;
+#[path = "news-view.rs"]
+mod news_view;
 
 use crate::{
     i18n::Language,
@@ -627,7 +629,8 @@ pub fn scene(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
         | Overlay::WidgetCatalog { .. }
         | Overlay::Keyboard
         | Overlay::WallpaperUpload
-        | Overlay::TileEditor),
+        | Overlay::TileEditor
+        | Overlay::NewsDetail { .. }),
     ) = &state.overlay
     {
         let anchor = match overlay {
@@ -654,7 +657,7 @@ pub fn scene(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
             out.fade(start, (opened.elapsed().as_secs_f32() / 0.12).min(1.), 1.);
         }
         match overlay {
-            Overlay::C9Video => {}
+            Overlay::C9Video | Overlay::C9Screensaver => {}
             Overlay::UpdateConfirmation { .. } => update_confirmation(&mut out, state, assets),
             Overlay::WidgetOptions { cell } => widget_menu(&mut out, state, assets, *cell, false),
             Overlay::WidgetCatalog { cell, .. } => {
@@ -668,6 +671,9 @@ pub fn scene(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
             }
             Overlay::Keyboard => keyboard(&mut out, state, assets),
             Overlay::WallpaperUpload => wallpaper_upload(&mut out, state, assets),
+            Overlay::NewsDetail { item, qr, .. } => {
+                news_view::detail(&mut out, state, assets, item, qr.as_deref())
+            }
             Overlay::TileEditor => tile_editor(&mut out, state, assets),
             Overlay::SystemKeyboard
             | Overlay::Recents { .. }
@@ -714,6 +720,9 @@ pub fn scene(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
     }
     if let Some((notice, _)) = &state.notice {
         toast(&mut out, state, assets, notice);
+    }
+    if matches!(state.overlay, Some(Overlay::C9Screensaver)) {
+        c9_video_view::screensaver(&mut out, state, assets);
     }
     if matches!(state.overlay, Some(Overlay::C9Video)) {
         c9_video_view::menu(&mut out, state, assets);
@@ -1384,6 +1393,10 @@ fn home_widgets(out: &mut Scene, state: &State, assets: &Assets, now: OffsetDate
     for widget in state.preferences.widgets() {
         let cell = configured_widget_rect(state, widget, state.preferences.widget_position(widget));
         if !state.preferences.has_widget(widget) {
+            continue;
+        }
+        if widget == HomeWidget::News {
+            news_view::card(out, state, assets, cell);
             continue;
         }
         if matches!(widget.kind(), HomeWidget::Crypto | HomeWidget::Stocks) {
@@ -3001,6 +3014,7 @@ fn settings_sidebar(out: &mut Scene, state: &State, assets: &Assets) {
             };
             let sub = match &state.subpage {
                 Some(Subpage::Market(kind)) => language.t(kind.key()),
+                Some(Subpage::News) => language.t("googleNews"),
                 Some(Subpage::Greeting) => language.t("greeting"),
                 Some(Subpage::Weather) => language.t("weather"),
                 Some(Subpage::Shortcuts) => language.t("shortcuts"),
@@ -3087,7 +3101,8 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets) {
         let start = out.draw.len();
         if matches!(
             subpage,
-            Subpage::WeatherLocation
+            Subpage::News
+                | Subpage::WeatherLocation
                 | Subpage::Market(_)
                 | Subpage::Weather
                 | Subpage::WeatherStyle
@@ -3101,6 +3116,7 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets) {
         ) {
             match subpage {
                 Subpage::Market(kind) => market_settings(out, state, assets, *kind),
+                Subpage::News => news_view::settings(out, state, assets),
                 Subpage::WeatherLocation => location_settings(out, state, assets),
                 Subpage::Weather => weather_settings(out, state, assets),
                 Subpage::WeatherStyle => weather_style_settings(out, state, assets),
@@ -3184,6 +3200,7 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets) {
             return;
         }
         let options: Vec<(&str, Option<&str>, bool)> = match subpage {
+            Subpage::News => vec![],
             Subpage::DateFormat => crate::model::DateFormat::ALL
                 .iter()
                 .map(|format| {
@@ -5745,7 +5762,7 @@ mod tests {
                 assert_eq!(
                     rect.w,
                     match widget {
-                        HomeWidget::Greeting => 1160.,
+                        HomeWidget::Greeting | HomeWidget::News => 1160.,
                         HomeWidget::Weather => 568.,
                         _ => 272.,
                     }

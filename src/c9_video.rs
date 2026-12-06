@@ -62,6 +62,52 @@ pub fn activate(state: &mut State, action: usize) -> Vec<Effect> {
             state.c9_video_page =
                 (state.c9_video_page + 1).min(video_catalog::all().len().div_ceil(7) - 1);
         }
+        9 => {
+            state.overlay = Some(Overlay::C9Screensaver);
+            state.focus = Target::C9Video(20);
+        }
+        20 => {
+            state.preferences.screensaver_mode =
+                if state.preferences.screensaver_mode == crate::model::ScreensaverMode::Video {
+                    crate::model::ScreensaverMode::Art
+                } else {
+                    crate::model::ScreensaverMode::Video
+                };
+            save = true;
+        }
+        21 => {
+            state.preferences.art_collection = state.preferences.art_collection.next();
+            save = true;
+        }
+        22 => {
+            let values = [30, 60, 120, 300, 600];
+            let index = values
+                .iter()
+                .position(|n| *n == state.preferences.art_interval)
+                .unwrap_or(2);
+            state.preferences.art_interval = values[(index + 1) % values.len()];
+            save = true;
+        }
+        23 => {
+            state.preferences.art_labels = !state.preferences.art_labels;
+            save = true;
+        }
+        24 => {
+            state.preferences.art_matte = !state.preferences.art_matte;
+            save = true;
+        }
+        25 => {
+            state.screensaver_preview = true;
+            state.overlay = None;
+        }
+        27 => {
+            state.art_browser = true;
+            state.overlay = None;
+        }
+        26 => {
+            state.overlay = Some(Overlay::C9Video);
+            state.focus = Target::C9Video(9);
+        }
         8 => {
             state.overlay = None;
             state.focus = if state.page == Page::Settings {
@@ -115,7 +161,7 @@ impl Runtime {
         if let Err(error) = result {
             self.external = None;
             self.input();
-            state.notify(format!("Video screensaver could not open: {error}"));
+            state.notify(format!("Screensaver could not open: {error}"));
         }
     }
     pub fn tick(&mut self, state: &mut State, platform: &platform::Platform, visible: bool) {
@@ -139,7 +185,7 @@ impl Runtime {
         {
             self.external = None;
             self.input();
-            state.notify("Video screensaver did not become visible");
+            state.notify("Screensaver did not become visible");
         }
         let idle = state.preferences.screensaver_minutes > 0
             && state.page == Page::Home
@@ -148,13 +194,26 @@ impl Runtime {
             && self.last_input.elapsed()
                 >= Duration::from_secs(u64::from(state.preferences.screensaver_minutes) * 60);
         let fullscreen = std::mem::take(&mut state.video_fullscreen);
+        let preview = std::mem::take(&mut state.screensaver_preview);
+        let browse = std::mem::take(&mut state.art_browser);
+        let art = !fullscreen
+            && (browse || state.preferences.screensaver_mode == crate::model::ScreensaverMode::Art);
         if visible
             && self.external.is_none()
-            && state.preferences.background == "video"
-            && (fullscreen || idle)
+            && (art || state.preferences.background == "video")
+            && (fullscreen || preview || browse || idle)
         {
             if self.webos {
-                if let Some(params) = crate::native_wallpaper::launch_params(&state.preferences) {
+                let params = if art {
+                    {
+                        let mut params = crate::native_wallpaper::art_params(&state.preferences);
+                        params["browse"] = serde_json::Value::Bool(browse);
+                        Some(params)
+                    }
+                } else {
+                    crate::native_wallpaper::launch_params(&state.preferences)
+                };
+                if let Some(params) = params {
                     #[cfg(all(feature = "webos", target_os = "linux", target_arch = "arm"))]
                     if let Some(player) = self.player.as_mut() {
                         player.stop();

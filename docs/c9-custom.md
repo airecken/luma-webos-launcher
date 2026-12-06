@@ -57,6 +57,39 @@ values remain unavailable rather than being replaced with sample temperatures.
 See the native [hourly preview](weather-style-hourly.png) and
 [Background settings preview](video-background-settings.png).
 
+## Google News and art screensaver
+
+Google News is a movable 4×2 native Home widget with two headlines, 20-second
+paging while unfocused, source/age labels, article summaries and a phone QR link.
+Add/remove/move it through Settings → Widgets. Configure cycles the country and
+language edition. Up from favorites selects News; Left/Right pages, Up/Down
+selects a headline, and OK opens its detail. Back restores the same headline.
+The dedicated RSS worker uses bounded HTTPS, a 15-minute refresh and an
+edition-scoped six-hour disk cache; requests stop when the widget is removed.
+
+Settings → Background → Video & screensaver → Screensaver settings provides
+Art/Video mode, the Home-only idle timer, collection, image interval, written
+labels/explanation, automatic matte, Browse art and Preview. Art leaves the
+video background setting intact. Labels appear for 18 seconds on each artwork.
+Non-landscape paintings fit inside an automatic matte rather than being cropped.
+
+Browse art includes Reframed's full public catalog snapshot plus the previous
+study collections. It has Browse, Artists, Collections, Tags, Colors, Favorites
+and search. Filters combine; Use results as screensaver saves that selection
+for the Reframed/saved-selection mode. In a browse preview, Back returns to the
+browser, OK toggles a favorite, and Left/Right changes artwork. An unattended
+browser starts its matching artwork after two minutes. Ordinary idle
+screensaver input returns to Luma. All favorites/selections stay local.
+
+The catalog snapshot contains 2,913 Reframed works, 440 artists, 85 curatorial
+collections and 14 color groups, plus our previous 116 study/Modern Mix works.
+The previous collections and 32 Reframed fallback images are packaged offline;
+remaining artwork loads on demand. See [art catalog maintenance](../extras/art/README.md).
+The companion remains ES5-compatible for Chromium 53 and separate from media
+players. LG's competing native saver is suppressed only while Luma Home owns
+its idle timer, and the root router keeps the art/video companion visible if LG
+requests its own saver. The old Gallery app/flag is independent of that protection.
+
 ## Home, wake and Gallery
 
 The existing root hook `/var/lib/webosbrew/init.d/60-lumen-c9-home` continues to
@@ -114,3 +147,13 @@ Home/Gallery hooks were preserved, with a separate pre-update rollback backup.
 All 571 workspace tests passed (two ignored), Clippy/lint/format checks passed,
 and the native mocked weather smoke suite passed. The legacy branch/tag remains
 unchanged.
+
+The News/Reframed update was installed with Plex left in the foreground. Package
+hashes, retained preferences, unchanged Home/Gallery configuration, 3,029 catalog
+records (2,913 Reframed), 148 packaged offline images and ES5 parsing on the C9
+were checked. The matching root-router protection was applied with a rollback
+backup. Native desktop Home/settings captures were inspected, all 577 Rust
+workspace tests passed (two ignored), and release/integration plus focused art
+lifecycle tests passed. Full-catalog desktop browsing verified color/artist/tag
+intersections, collection navigation, search, paging, previews and favorites.
+The physical-TV visual and idle-timer check remains pending while Plex is in use.

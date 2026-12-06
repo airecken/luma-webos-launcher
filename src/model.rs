@@ -355,6 +355,7 @@ pub const HOME_GRID_CELLS: usize = HOME_GRID_COLUMNS * HOME_GRID_ROWS;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HomeWidget {
+    News,
     Weather,
     Greeting,
     Crypto,
@@ -374,11 +375,18 @@ impl HomeWidget {
         }
     }
 
-    pub const ALL: [Self; 4] = [Self::Greeting, Self::Weather, Self::Crypto, Self::Stocks];
+    pub const ALL: [Self; 5] = [
+        Self::Greeting,
+        Self::Weather,
+        Self::Crypto,
+        Self::Stocks,
+        Self::News,
+    ];
 
     pub fn span(self) -> (u8, u8) {
         match self.kind() {
             Self::Greeting => (4, 1),
+            Self::News => (4, 2),
             Self::Weather => (2, 2),
             Self::Crypto | Self::Stocks => (1, 1),
             _ => unreachable!(),
@@ -388,6 +396,7 @@ impl HomeWidget {
     pub fn key(self) -> &'static str {
         match self.kind() {
             Self::Weather => "weather",
+            Self::News => "googleNews",
             Self::Greeting => "greeting",
             Self::Crypto => "crypto",
             Self::Stocks => "stocks",
@@ -398,14 +407,14 @@ impl HomeWidget {
     pub fn default_position(self) -> WidgetPosition {
         WidgetPosition {
             column: match self.kind() {
-                Self::Greeting => 0,
+                Self::Greeting | Self::News => 0,
                 Self::Weather => 0,
                 Self::Crypto => 0,
                 Self::Stocks => 1,
                 _ => unreachable!(),
             },
             row: match self.kind() {
-                Self::Weather => 1,
+                Self::Weather | Self::News => 1,
                 Self::Crypto | Self::Stocks => 2,
                 _ => 0,
             },
@@ -487,9 +496,52 @@ impl WidgetPosition {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScreensaverMode {
+    #[default]
+    Video,
+    Art,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ArtCollection {
+    #[default]
+    Reframed,
+    Influential100,
+    ModernMix,
+    All,
+}
+impl ArtCollection {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Reframed => Self::Influential100,
+            Self::Influential100 => Self::ModernMix,
+            Self::ModernMix => Self::All,
+            Self::All => Self::Reframed,
+        }
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Reframed => "Reframed / saved browse selection",
+            Self::Influential100 => "100 Influential Paintings",
+            Self::ModernMix => "Modern Mix",
+            Self::All => "All collections",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Preferences {
+    pub screensaver_mode: ScreensaverMode,
+    pub art_collection: ArtCollection,
+    pub art_interval: u16,
+    pub art_labels: bool,
+    pub art_matte: bool,
+    pub show_news: bool,
+    pub news_edition: crate::news::Edition,
+    pub news_position: WidgetPosition,
     pub video_index: usize,
     pub video_sources_mask: u8,
     pub video_excluded: std::collections::BTreeSet<String>,
@@ -560,6 +612,14 @@ pub struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
+            screensaver_mode: ScreensaverMode::Video,
+            art_collection: ArtCollection::Reframed,
+            art_interval: 120,
+            art_labels: true,
+            art_matte: true,
+            show_news: false,
+            news_edition: Default::default(),
+            news_position: HomeWidget::News.default_position(),
             video_index: 0,
             video_sources_mask: crate::video_catalog::ALL_SOURCES,
             video_excluded: Default::default(),
@@ -772,6 +832,7 @@ impl Preferences {
     pub fn widget_position(&self, widget: HomeWidget) -> WidgetPosition {
         match widget {
             HomeWidget::Greeting => self.greeting_position,
+            HomeWidget::News => self.news_position,
             HomeWidget::Weather => self.weather_position,
             HomeWidget::Crypto => self.crypto.position,
             HomeWidget::Stocks => self.stocks.position,
@@ -784,6 +845,7 @@ impl Preferences {
     pub fn has_widget(&self, widget: HomeWidget) -> bool {
         match widget {
             HomeWidget::Greeting => self.show_greeting,
+            HomeWidget::News => self.show_news,
             HomeWidget::Weather => self.show_weather,
             HomeWidget::Crypto => self.crypto.enabled,
             HomeWidget::Stocks => self.stocks.enabled,
@@ -822,6 +884,7 @@ impl Preferences {
     pub fn set_widget_present(&mut self, widget: HomeWidget, present: bool) {
         match widget {
             HomeWidget::Greeting => self.show_greeting = present,
+            HomeWidget::News => self.show_news = present,
             HomeWidget::Weather => self.show_weather = present,
             HomeWidget::Crypto => self.crypto.enabled = present,
             HomeWidget::Stocks => self.stocks.enabled = present,
@@ -869,6 +932,7 @@ impl Preferences {
     fn set_widget_position(&mut self, widget: HomeWidget, position: WidgetPosition) {
         match widget {
             HomeWidget::Greeting => self.greeting_position = position,
+            HomeWidget::News => self.news_position = position,
             HomeWidget::Weather => self.weather_position = position,
             HomeWidget::Crypto => self.crypto.position = position,
             HomeWidget::Stocks => self.stocks.position = position,
@@ -989,6 +1053,7 @@ impl Preferences {
     }
 
     pub fn sanitize(&mut self) {
+        self.art_interval = self.art_interval.clamp(30, 600);
         if self.weather_style == WeatherStyle::NoIcon {
             self.weather_style = WeatherStyle::Standard;
             self.weather_icons = WeatherIconStyle::None;
