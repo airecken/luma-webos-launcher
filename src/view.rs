@@ -574,9 +574,6 @@ pub fn scene(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
         Page::Apps => library(&mut out, state, assets, now),
         Page::Settings => settings(&mut out, state, assets),
     }
-    if state.page == Page::Home && state.overlay.is_none() {
-        c9_video_view::home_controls(&mut out, state, assets);
-    }
     if let Some(error) = &state.error
         && !state.inventory.apps.is_empty()
         && !out

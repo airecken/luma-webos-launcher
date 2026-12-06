@@ -1532,38 +1532,12 @@ impl State {
                     Direction::Up if index % 2 == 1 => {
                         self.focus(Target::NewsItem(index - 1), controls)
                     }
-                    Direction::Up => self.focus(
-                        if self.preferences.background == "video" {
-                            Target::C9Video(3)
-                        } else {
-                            self.first_input_target()
-                        },
-                        controls,
-                    ),
+                    Direction::Up => self.focus(self.first_input_target(), controls),
                     Direction::Down if index % 2 == 0 && index + 1 < self.news.items.len() => {
                         self.focus(Target::NewsItem(index + 1), controls)
                     }
                     Direction::Down => self.focus(self.first_content(), controls),
                 }
-                return vec![];
-            }
-        }
-        if self.overlay.is_none()
-            && self.page == Page::Home
-            && self.preferences.background == "video"
-        {
-            if matches!(self.focus, Target::App(_)) && matches!(direction, Direction::Up) {
-                self.focus(Target::C9Video(3), controls);
-                return vec![];
-            }
-            if let Target::C9Video(_) = self.focus {
-                let target = match direction {
-                    Direction::Left => Target::C9Video(3),
-                    Direction::Right => Target::C9Video(2),
-                    Direction::Down => self.first_content(),
-                    Direction::Up => self.first_input_target(),
-                };
-                self.focus(target, controls);
                 return vec![];
             }
         }

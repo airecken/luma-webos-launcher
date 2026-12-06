@@ -298,19 +298,4 @@ mod tests {
         assert!(state.video_fullscreen);
         assert!(state.overlay.is_none());
     }
-    #[test]
-    fn video_controls_are_reachable_with_the_remote_from_favorites() {
-        let mut state = State::new(Preferences {
-            background: "video".into(),
-            ..Default::default()
-        });
-        state.set_inventory(crate::model::demo_inventory(), None);
-        state.focus = state.first_content();
-        state.direction(crate::state::Direction::Up, &[]);
-        assert_eq!(state.focus, Target::C9Video(3));
-        state.direction(crate::state::Direction::Right, &[]);
-        assert_eq!(state.focus, Target::C9Video(2));
-        state.activate();
-        assert!(state.video_fullscreen);
-    }
 }

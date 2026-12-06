@@ -25,9 +25,9 @@ Original presentation timestamps are preserved and compressed H.264 packets are
 fed one second ahead; LG controls display timing. No software video decoding,
 RGB readback or permanent video cache is used. Amazon HEVC clips remain excluded.
 
-On Home, **Next video** and **Full screen** appear while video
-backgrounds are enabled. **Settings → Background → Video & screensaver** opens
-the selection dialog even when a photo background is selected. It provides clip
+**Next video** and **Full screen** are in **Settings → Background → Video & screensaver**,
+keeping Home clear of video buttons. This opens the selection dialog even when a
+photo background is selected. It provides clip
 selection, shuffle, the Lumen-only idle timer and full-screen playback. The timer
 applies only while Luma's Home is visible; it does not run over another app.
 
@@ -175,3 +175,10 @@ by a changed kernel boot ID. The boot hook started a fresh watcher and logged
 `Startup/wake opened Luma`; the foreground changed from HDMI 2 to Luma without
 sending Home or an application-launch request. The captured Home screen showed
 the customized layout after startup.
+
+The video controls were moved into **Settings → Background → Video & screensaver**
+on December 6. Home no longer renders or focuses either video button. The native
+settings capture was refreshed; all 512 launcher tests passed (two ignored), and
+the C9 ARM package was built and installed with preferences retained. On-TV remote
+checks confirmed Next video changes the clip and Full screen plays through LG's
+normal video pipeline, with a remote exit back to Luma.

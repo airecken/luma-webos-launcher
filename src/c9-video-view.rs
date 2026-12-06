@@ -33,20 +33,6 @@ pub fn settings_control(out: &mut Scene, state: &State, assets: &Assets) {
         },
     );
 }
-pub fn home_controls(out: &mut Scene, state: &State, _assets: &Assets) {
-    if state.preferences.background != "video" {
-        return;
-    }
-    out.draw.push(Draw::Clip(None));
-    button(out, state, 3, "Next video", Rect::new(84., 132., 200., 56.));
-    button(
-        out,
-        state,
-        2,
-        "Full screen",
-        Rect::new(300., 132., 200., 56.),
-    );
-}
 pub fn menu(out: &mut Scene, state: &State, _assets: &Assets) {
     out.draw.push(Draw::Clip(None));
     out.controls.clear();
@@ -75,7 +61,7 @@ pub fn menu(out: &mut Scene, state: &State, _assets: &Assets) {
         (1, mode),
         (4, shuffle),
         (9, "Screensaver settings"),
-        (2, "Full screen"),
+        (3, "Next video"),
     ]
     .into_iter()
     .enumerate()
@@ -124,15 +110,23 @@ pub fn menu(out: &mut Scene, state: &State, _assets: &Assets) {
             );
         }
     }
-    button(
-        out,
-        state,
-        6,
-        "Previous page",
-        Rect::new(438., 852., 284., 64.),
-    );
-    button(out, state, 7, "Next page", Rect::new(742., 852., 284., 64.));
-    button(out, state, 8, "Close", Rect::new(1046., 852., 436., 64.));
+    for (n, (action, label)) in [
+        (2, "Full screen"),
+        (6, "Previous page"),
+        (7, "Next page"),
+        (8, "Close"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        button(
+            out,
+            state,
+            action,
+            label,
+            Rect::new(438. + n as f32 * 264., 852., 248., 64.),
+        );
+    }
 }
 
 pub fn screensaver(out: &mut Scene, state: &State, _assets: &Assets) {
