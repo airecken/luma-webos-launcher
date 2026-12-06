@@ -99,6 +99,8 @@ export function normalizeAndVerifyPackage(bytes, manifest) {
     'autostart.sh',
     'home.sh',
     'luma-helper',
+    'luma-demux',
+    'lib/libluma_hwplayer.so',
     'splash.png',
     'lib/libSDL2-2.0.so.0',
     'licenses/sdl2.txt',
@@ -129,7 +131,7 @@ export function normalizeAndVerifyPackage(bytes, manifest) {
     if (!owned.some((file) => file.name.endsWith(`/${required}`) && file.data.length > 0))
       throw new Error(`Package is missing ${required}.`);
   }
-  for (const name of [manifest.main, 'luma-helper']) {
+  for (const name of [manifest.main, 'luma-helper', 'luma-demux']) {
     const executable = owned.find((file) => file.name.endsWith(`/${name}`))?.data;
     if (
       !executable ||
@@ -173,6 +175,7 @@ export function normalizeAndVerifyPackage(bytes, manifest) {
       file.name.endsWith('/autostart.sh') ||
       file.name.endsWith('/home.sh') ||
       file.name.endsWith('/luma-helper') ||
+      file.name.endsWith('/luma-demux') ||
       file.name.endsWith(`/${manifest.main}`);
     file.header.write(executable ? '0000755\0' : '0000644\0', 100, 8, 'ascii');
     file.header.fill(32, 148, 156);

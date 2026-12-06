@@ -201,7 +201,8 @@ jobs:
             dist/*.ipk
             dist/sha256sums
             dist/repo.json
-            dist/com.ecklf.luma.manifest.json
+            dist/com.denisefremov.luma.manifest.json
+            dist/com.airecken.luma.wallpaper.manifest.json
             dist/description.html
             dist/app-icon-large.png
   build:
@@ -267,7 +268,7 @@ jobs:
             fi
           fi
 
-          files=(release/*.ipk release/sha256sums release/repo.json release/com.ecklf.luma.manifest.json release/description.html release/app-icon-large.png)
+          files=(release/*.ipk release/sha256sums release/repo.json release/com.denisefremov.luma.manifest.json release/com.airecken.luma.wallpaper.manifest.json release/description.html release/app-icon-large.png)
           if [ "$state" = true ]; then
             gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
             gh release edit "$RELEASE_TAG" --draft=false

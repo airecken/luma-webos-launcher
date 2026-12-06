@@ -488,6 +488,12 @@ impl WidgetPosition {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Preferences {
+    pub video_index: usize,
+    pub video_sources_mask: u8,
+    pub video_excluded: std::collections::BTreeSet<String>,
+    pub video_shuffle: bool,
+    pub video_shuffle_seed: u64,
+    pub screensaver_minutes: u8,
     pub extra_crypto: Vec<crate::markets::Settings>,
     pub extra_stocks: Vec<crate::markets::Settings>,
     pub extra_weather: Vec<WeatherWidgetSettings>,
@@ -552,6 +558,12 @@ pub struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
+            video_index: 0,
+            video_sources_mask: crate::video_catalog::ALL_SOURCES,
+            video_excluded: Default::default(),
+            video_shuffle: true,
+            video_shuffle_seed: 0,
+            screensaver_minutes: 10,
             extra_crypto: vec![],
             extra_stocks: vec![],
             extra_weather: vec![],
@@ -1046,10 +1058,36 @@ impl Preferences {
             }
             placed.push(widget);
         }
-        if !BACKGROUNDS.iter().any(|(id, _)| *id == self.background)
+        if self.background != "video"
+            && !BACKGROUNDS.iter().any(|(id, _)| *id == self.background)
             && !crate::wallpapers::valid_id(&self.background)
         {
             self.background = DEFAULT_BACKGROUND.into();
+        }
+        let catalog = crate::video_catalog::all();
+        self.video_excluded
+            .retain(|id| catalog.iter().any(|v| &v.id == id));
+        if crate::video_catalog::selected_count(&self.video_excluded) == 0 {
+            self.video_excluded.clear();
+        }
+        // Do not rotate into HEVC clips unsupported by the C9 NDL v1 backend.
+        if crate::video_catalog::c9_video_build() {
+            self.video_excluded.extend(
+                catalog
+                    .iter()
+                    .filter(|video| video.source == "Amazon")
+                    .map(|video| video.id.clone()),
+            );
+            if crate::video_catalog::selected_count(&self.video_excluded) == 0
+                && let Some(video) = catalog.iter().find(|video| video.source != "Amazon")
+            {
+                self.video_excluded.remove(&video.id);
+            }
+            if !crate::video_catalog::selected(&self.video_excluded).contains(&self.video_index)
+                && let Some(index) = crate::video_catalog::selected(&self.video_excluded).first()
+            {
+                self.video_index = *index;
+            }
         }
         let mut seen = HashSet::new();
         self.deleted_backgrounds.retain(|id| {

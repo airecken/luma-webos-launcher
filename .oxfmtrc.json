@@ -5,7 +5,18 @@
   "trailingComma": "all",
   "sortPackageJson": false,
   "overrides": [
-    { "files": ["tv/*.cjs", "tv/home-filter.js"], "options": { "trailingComma": "none" } }
+    {
+      "files": ["tv/*.cjs", "tv/home-filter.js"],
+      "options": {
+        "trailingComma": "none"
+      }
+    },
+    {
+      "files": ["extras/c9/*.js", "extras/wallpaper/app/*.js"],
+      "options": {
+        "trailingComma": "none"
+      }
+    }
   ],
   "ignorePatterns": [
     "**/.changeset/**",

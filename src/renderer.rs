@@ -498,6 +498,7 @@ impl PaintPrograms {
 }
 
 pub struct Renderer {
+    video_underlay: bool,
     /// Bakes resting glass interiors for the current backdrop (glass-bake.frag), or 0.
     glass_bake_program: GLuint,
     /// The baked interior and the (backdrop texture, drawable size, viewport) it was made for.
@@ -724,6 +725,7 @@ impl Renderer {
         }
         let white = texture(1, 1, &[255; 4]);
         Ok(Self {
+            video_underlay: false,
             program,
             glass_bake_program,
             glass_interior: None,
@@ -2277,6 +2279,10 @@ impl Renderer {
     /// Draws the scene. With `damage` (drawable pixels from `damage_pixels`), only those pixels
     /// are cleared and drawn; commands entirely outside them are skipped, and the rest of the
     /// back buffer keeps its earlier contents.
+    pub fn set_video_underlay(&mut self, active: bool) {
+        self.video_underlay = active;
+    }
+
     pub fn render(&mut self, commands: &[Draw], width: u32, height: u32, damage: Option<[i32; 4]>) {
         let area = damage.map(|pixels| Self::damage_area(pixels, width, height));
         let started = Instant::now();
@@ -2298,9 +2304,20 @@ impl Renderer {
         self.stats.glass_prepare_ms = 0.;
         self.stats.glass_precomputed_loads = 0;
         self.stats.glass_runtime_prepares = 0;
+        // Hardware video is on LG's separate plane, so it cannot be sampled
+        // by GLES without a readback. Keep the new glass design on a neutral
+        // bundled backdrop while the live video remains visible through the UI.
+        let fallback = self.video_underlay.then(|| {
+            self.font_directory
+                .join("wallpapers/midnight.jpg")
+                .to_string_lossy()
+                .into_owned()
+        });
         let glass_a = if glass_enabled {
             first
-                .map(|(path, _)| self.glass_backdrop(path))
+                .map(|(path, _)| path)
+                .or(fallback.as_deref())
+                .map(|path| self.glass_backdrop(path))
                 .unwrap_or(self.white.id)
         } else {
             self.white.id
@@ -2366,7 +2383,11 @@ impl Renderer {
         unsafe {
             gl::Viewport(0, 0, width as i32, height as i32);
             scissor(damage);
-            gl::ClearColor(0.04, 0.04, 0.05, 1.);
+            if self.video_underlay {
+                gl::ClearColor(0., 0., 0., 0.);
+            } else {
+                gl::ClearColor(0.04, 0.04, 0.05, 1.);
+            }
             gl::Clear(gl::COLOR_BUFFER_BIT);
             gl::Viewport(vx, vy, vw, vh);
             if self.vao != 0 {

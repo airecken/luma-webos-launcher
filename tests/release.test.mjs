@@ -11,7 +11,7 @@ const metadata = ['appinfo.json', 'Cargo.toml', 'Cargo.lock', 'readme.md'];
 
 test('installed native launcher supports Home Chooser without an API install dependency', async () => {
   const app = JSON.parse(await fs.readFile(path.join(root, 'appinfo.json'), 'utf8'));
-  assert.equal(app.id, 'com.ecklf.luma');
+  assert.equal(app.id, 'com.denisefremov.luma');
   assert.equal(app.type, 'native');
   assert.ok(app.appCategory.includes('home'));
   assert.notEqual(app.defaultWindowType, 'overlay', 'Luma is a full-screen navigation root');
@@ -65,7 +65,10 @@ test('version sync changes only release versions and is idempotent', async (t) =
   );
   assert.equal(
     after[3],
-    before[3].replaceAll(`com.ecklf.luma_${previous}_arm.ipk`, 'com.ecklf.luma_3.1.0_arm.ipk'),
+    before[3].replaceAll(
+      `com.denisefremov.luma_${previous}_arm.ipk`,
+      'com.denisefremov.luma_3.1.0_arm.ipk',
+    ),
   );
   assert.deepEqual((await syncVersions(directory, { check: true })).changed, []);
   assert.deepEqual((await syncVersions(directory)).changed, []);
@@ -130,11 +133,25 @@ test('release feed and standalone manifest share the same verified package metad
   const directory = await fixture(t, '1.2.3');
   const app = JSON.parse(await fs.readFile(path.join(directory, 'appinfo.json'), 'utf8'));
   await fs.mkdir(path.join(directory, 'tools'));
+  const wallpaper = JSON.parse(
+    await fs.readFile(path.join(root, 'extras/wallpaper/app/appinfo.json'), 'utf8'),
+  );
+  await fs.mkdir(path.join(directory, 'extras/wallpaper/app'), { recursive: true });
+  await fs.writeFile(
+    path.join(directory, 'extras/wallpaper/app/appinfo.json'),
+    JSON.stringify(wallpaper),
+  );
+  await fs.mkdir(path.join(directory, 'dist'), { recursive: true });
+  await fs.writeFile(
+    path.join(directory, 'dist', `${wallpaper.id}_${wallpaper.version}_all.ipk`),
+    Buffer.from('wallpaper test package'),
+  );
+
   await fs.copyFile(
     path.join(root, 'tools/repository.mjs'),
     path.join(directory, 'tools/repository.mjs'),
   );
-  await fs.mkdir(path.join(directory, 'dist'));
+  await fs.mkdir(path.join(directory, 'dist'), { recursive: true });
   await fs.mkdir(path.join(directory, '.build/package'), { recursive: true });
   await fs.mkdir(path.join(directory, 'assets'));
   const ipk = Buffer.from('test IPK bytes, not an installable package');
@@ -161,6 +178,12 @@ test('release feed and standalone manifest share the same verified package metad
   const feed = await readJson('repo.json');
   const standalone = await readJson(`${app.id}.manifest.json`);
   assert.deepEqual(standalone, feed.packages[0].manifest);
+  assert.equal(feed.packages.length, 2);
+  assert.equal(feed.paging.count, 2);
+  assert.equal(feed.packages[1].id, wallpaper.id);
+  assert.equal(feed.packages[1].manifest.version, wallpaper.version);
+  assert.deepEqual(await readJson(`${wallpaper.id}.manifest.json`), feed.packages[1].manifest);
+
   assert.equal(standalone.id, app.id);
   assert.equal(standalone.version, app.version);
   assert.equal(standalone.type, 'native');
@@ -184,8 +207,8 @@ test('release feed and standalone manifest share the same verified package metad
   assert.equal(await fs.readFile(githubOutput, 'utf8'), `tag=v${app.version}\n`);
 
   const workflow = await fs.readFile(path.join(root, '.github/workflows/ci.yml'), 'utf8');
-  assert.match(workflow, /dist\/com\.ecklf\.luma\.manifest\.json/);
-  assert.match(workflow, /files=\([^\n]*release\/com\.ecklf\.luma\.manifest\.json/);
+  assert.match(workflow, /dist\/com\.denisefremov\.luma\.manifest\.json/);
+  assert.match(workflow, /files=\([^\n]*release\/com\.denisefremov\.luma\.manifest\.json/);
 });
 
 function gateFixture({ pull = {}, previous = '2.0.3', current = '2.0.4', event = {} } = {}) {

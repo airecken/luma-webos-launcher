@@ -40,7 +40,7 @@ can omit a changeset.
 
 ## Build and identity
 
-`com.ecklf.luma` is the native app's ID and `luma` its executable. Root `appinfo.json` is the
+`com.denisefremov.luma` is the native app's ID and `luma` its executable. Root `appinfo.json` is the
 package metadata source. It installs separately from the former web app `com.luma.launcher` and
 prototypes `com.luma.launcher.native` and `com.luma.native`, all excluded from app inventory. Preferences are local JSON
 per installation; browser local storage and preferences from other IDs are not migrated.
@@ -142,3 +142,12 @@ the UI they depict, including layout, styling, navigation or default settings.
   screenshot URLs remain valid.
 - These are desktop previews, not evidence of physical TV behavior. If a capture cannot be
   refreshed, disclose that limitation rather than claiming it is current.
+
+## Personal C9 integration
+
+This branch intentionally retains com.denisefremov.luma as its app identity,
+existing persistent settings, and the separate root Home router. It is based on
+original Luma 3.14.0. Do not overwrite the legacy fallback branch/tag or replace
+root integration with the upstream takeover hooks during packaging/deployment.
+The user's instruction to update their personal fork authorizes committing and
+pushing this migration to its existing personal GitHub repository.

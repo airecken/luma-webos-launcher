@@ -1,4 +1,7 @@
 //! Remote-first Liquid Glass surfaces in a logical 1920×1080 layout.
+#[path = "c9-video-view.rs"]
+mod c9_video_view;
+
 use crate::{
     i18n::Language,
     model::{
@@ -519,7 +522,9 @@ pub fn recents_replaces_page(state: &State) -> bool {
 
 pub fn scene(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
     let mut out = Scene::new();
-    if let Some((previous, start)) = &state.previous_background {
+    if state.preferences.background == "video" && state.video_frame_ready {
+        out.shape(Rect::new(0., 0., 1920., 1080.), 0., c(0x000000, 0.18));
+    } else if let Some((previous, start)) = &state.previous_background {
         out.image(
             assets.background(state, previous),
             Rect::new(0., 0., 1920., 1080.),
@@ -564,6 +569,12 @@ pub fn scene(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
         Page::Home => home(&mut out, state, assets, now),
         Page::Apps => library(&mut out, state, assets, now),
         Page::Settings => settings(&mut out, state, assets),
+    }
+    if state.page == Page::Settings && state.overlay.is_none() {
+        c9_video_view::settings_control(&mut out, state, assets);
+    }
+    if state.page == Page::Home && state.overlay.is_none() {
+        c9_video_view::home_controls(&mut out, state, assets);
     }
     if let Some(error) = &state.error
         && !state.inventory.apps.is_empty()
@@ -644,6 +655,7 @@ pub fn scene(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
             out.fade(start, (opened.elapsed().as_secs_f32() / 0.12).min(1.), 1.);
         }
         match overlay {
+            Overlay::C9Video => {}
             Overlay::UpdateConfirmation { .. } => update_confirmation(&mut out, state, assets),
             Overlay::WidgetOptions { cell } => widget_menu(&mut out, state, assets, *cell, false),
             Overlay::WidgetCatalog { cell, .. } => {
@@ -704,6 +716,10 @@ pub fn scene(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
     if let Some((notice, _)) = &state.notice {
         toast(&mut out, state, assets, notice);
     }
+    if matches!(state.overlay, Some(Overlay::C9Video)) {
+        c9_video_view::menu(&mut out, state, assets);
+    }
+
     out
 }
 

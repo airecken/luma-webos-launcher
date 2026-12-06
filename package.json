@@ -15,7 +15,7 @@
     "build": "sh tools/build-webos.sh",
     "package": "pnpm assets && pnpm build && node tools/package.mjs && node tools/repository.mjs",
     "deploy": "pnpm run package && node tools/deploy.mjs",
-    "test": "pnpm test:release && pnpm test:home && pnpm test:icons && pnpm test:wallpapers && pnpm test:tiles && cargo test --locked --workspace --all-features",
+    "test": "pnpm test:release && pnpm test:home && pnpm test:icons && pnpm test:wallpapers && pnpm test:tiles && pnpm test:c9 && cargo test --locked --workspace --all-features",
     "test:release": "node --test tests/release.test.mjs tests/sdk.test.mjs tests/ci-deps.test.mjs",
     "test:home": "node --test tests/self-update.test.mjs tests/home-wrapper.test.mjs tests/home-filter.test.mjs && cargo test --locked -p luma-tv-helper",
     "test:icons": "node --test tests/brand-assets.test.mjs tests/weather-assets.test.mjs",
@@ -44,7 +44,8 @@
     "changeset": "changeset",
     "version:release": "changeset version && pnpm version:sync && oxfmt --write CHANGELOG.md",
     "version:sync": "node tools/sync-version.mjs",
-    "version:check": "node tools/sync-version.mjs --check"
+    "version:check": "node tools/sync-version.mjs --check",
+    "test:c9": "node --test tests/wallpaper.test.mjs tests/c9-clocked.test.mjs tests/c9-startup.test.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "3.0.3",

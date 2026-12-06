@@ -13,7 +13,7 @@ mod installation;
 #[path = "platform-usb.rs"]
 mod usb;
 
-pub const APP_ID: &str = "com.ecklf.luma";
+pub const APP_ID: &str = "com.denisefremov.luma";
 pub const HOME_ID: &str = "com.webos.app.home";
 pub const FULL_HOME_ID: &str = "com.webos.app.fullhome";
 
@@ -237,6 +237,8 @@ pub fn redirect_to_home() -> Result<bool, String> {
 }
 
 pub enum Request {
+    Wallpaper(serde_json::Value),
+    CloseWallpaper,
     Refresh,
     RefreshInputs,
     Launch(String),
@@ -249,6 +251,7 @@ pub enum Request {
     },
 }
 pub enum Response {
+    WallpaperLaunched(Result<(), String>),
     Inventory(Result<(Inventory, Option<String>), String>),
     Inputs(Result<Vec<Input>, String>),
     Launched {
@@ -421,6 +424,21 @@ impl Platform {
                             }
                         });
                         Response::Uninstalled { id, result }
+                    }
+                    Request::Wallpaper(params) => {
+                        let result = call(
+                            "luna://com.webos.applicationManager/launch",
+                            json!({"id": crate::native_wallpaper::APP_ID, "params": params}),
+                        )
+                        .map(|_| ());
+                        Response::WallpaperLaunched(result)
+                    }
+                    Request::CloseWallpaper => {
+                        let _ = call(
+                            "luna://com.webos.service.applicationmanager/closeByAppId",
+                            json!({"id": crate::native_wallpaper::APP_ID}),
+                        );
+                        Response::WallpaperLaunched(Ok(()))
                     }
                     Request::Launch(id) => {
                         let result = if webos {

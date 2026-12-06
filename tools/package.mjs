@@ -12,12 +12,12 @@ const manifest = JSON.parse(await fs.readFile(path.join(root, 'appinfo.json'), '
 const project = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
 if (
   project.version !== manifest.version ||
-  manifest.id !== 'com.ecklf.luma' ||
+  manifest.id !== 'com.denisefremov.luma' ||
   manifest.type !== 'native' ||
   manifest.main !== 'luma'
 ) {
   throw new Error(
-    'Native package metadata must use com.ecklf.luma, main luma, and synchronized versions.',
+    'Native package metadata must use com.denisefremov.luma, main luma, and synchronized versions.',
   );
 }
 const binary = path.join(root, 'target/armv7-unknown-linux-gnueabi/release/luma');
@@ -161,6 +161,9 @@ await fs.cp(path.join(root, 'assets/licenses'), path.join(stage, 'licenses'), { 
 await fs.writeFile(path.join(stage, 'appinfo.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 const state = path.join(out, 'cli-state');
 await fs.mkdir(state, { recursive: true });
+await copyLibrary(path.join(out, 'hardware-wallpaper'), 'libluma_hwplayer.so');
+await fs.copyFile(path.join(out, 'hardware-wallpaper/luma-demux'), path.join(stage, 'luma-demux'));
+await fs.chmod(path.join(stage, 'luma-demux'), 0o755);
 const result = spawnSync(
   process.execPath,
   [
@@ -180,3 +183,5 @@ await fs.writeFile(path.join(dist, filename), packaged);
 const hash = createHash('sha256').update(packaged).digest('hex');
 await fs.writeFile(path.join(dist, 'sha256sums'), `${hash}  ${filename}\n`);
 console.log(`Ready to install: dist/${filename}\nSHA-256: ${hash}`);
+
+await import('./package-wallpaper.mjs');

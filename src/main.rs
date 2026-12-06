@@ -1,4 +1,9 @@
 mod app_artwork;
+mod c9_video;
+#[cfg(all(feature = "webos", target_os = "linux", target_arch = "arm"))]
+mod hw_wallpaper;
+mod native_wallpaper;
+mod video_catalog;
 // Used by the TV build's Home lifecycle; the host build compiles it for its tests.
 #[cfg(all(feature = "webos", target_os = "linux"))]
 #[cfg_attr(not(target_arch = "arm"), allow(dead_code))]
@@ -1169,6 +1174,7 @@ fn run() -> Result<(), String> {
     let mut visible = !start_hidden;
     let mut running = true;
     let mut queued_event = None;
+    let mut c9_video = c9_video::Runtime::new(webos);
     // SDL starts text input during video init. Keep it off until Luma's keyboard opens: on
     // webOS 4 some remote keys otherwise arrive as TEXTINPUT with invalid UTF-8, and sdl2
     // panics converting them ("Invalid TextInput string") before Luma sees the event.
@@ -1188,6 +1194,7 @@ fn run() -> Result<(), String> {
         options.time.unwrap_or_else(OffsetDateTime::now_utc),
     );
     while running {
+        c9_video.tick(&mut state, &platform, visible && presented > 0);
         let frame_started = Instant::now();
         let now = options
             .time
@@ -1333,6 +1340,7 @@ fn run() -> Result<(), String> {
         }
         while let Ok(response) = platform.receiver.try_recv() {
             match response {
+                Response::WallpaperLaunched(result) => c9_video.launched(&mut state, result),
                 Response::Inventory(Ok((mut inventory, warning))) => {
                     inventory_at = Some(Instant::now());
                     if warning.is_none() {
@@ -1568,6 +1576,15 @@ fn run() -> Result<(), String> {
                 continue;
             }
             if let Some(gamepads) = &mut gamepads {
+                if matches!(
+                    event,
+                    Event::KeyDown { .. }
+                        | Event::MouseButtonDown { .. }
+                        | Event::MouseMotion { .. }
+                        | Event::MouseWheel { .. }
+                ) {
+                    c9_video.input();
+                }
                 // Disconnecting must cancel holds, never synthesize an OK release.
                 if matches!(event, Event::ControllerDeviceRemoved { .. }) {
                     press = None;
@@ -2196,6 +2213,7 @@ fn run() -> Result<(), String> {
                     }
                     damage
                 });
+                renderer.set_video_underlay(state.video_frame_ready);
                 renderer.render(&scene.draw, width, height, damage);
                 redrawn_total += renderer.stats().redrawn_fraction;
                 if verify_damage {

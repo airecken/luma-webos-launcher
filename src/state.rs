@@ -74,6 +74,7 @@ pub enum Page {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub enum Target {
+    C9Video(usize),
     MarketSymbol(HomeWidget),
     MarketCurrency,
     Nav(usize),
@@ -179,6 +180,7 @@ pub struct Control {
 
 #[derive(Clone, Debug)]
 pub enum Overlay {
+    C9Video,
     UpdateConfirmation { version: String },
     Inputs,
     Settings,
@@ -268,6 +270,9 @@ pub const KEYS: [&str; 40] = [
 ];
 
 pub struct State {
+    pub video_frame_ready: bool,
+    pub video_fullscreen: bool,
+    pub c9_video_page: usize,
     pub widget_position_cell: usize,
     pub active_weather: HomeWidget,
     pub extra_weather: Vec<weather::Weather>,
@@ -337,6 +342,9 @@ impl State {
     }
     pub fn new(preferences: Preferences) -> Self {
         Self {
+            video_frame_ready: false,
+            video_fullscreen: false,
+            c9_video_page: 0,
             page: Page::Home,
             focus: Target::Nav(0),
             inventory: Inventory::default(),
@@ -1467,6 +1475,32 @@ impl State {
     pub fn direction(&mut self, direction: Direction, controls: &[Control]) -> Vec<Effect> {
         self.pointer = false;
         self.dirty = true;
+        if self.overlay.is_none()
+            && self.page == Page::Home
+            && self.preferences.background == "video"
+        {
+            if matches!(self.focus, Target::App(_)) && matches!(direction, Direction::Up) {
+                self.focus(Target::C9Video(3), controls);
+                return vec![];
+            }
+            if let Target::C9Video(action) = self.focus {
+                let target = match direction {
+                    Direction::Left => Target::C9Video(match action {
+                        0 => 2,
+                        2 => 3,
+                        _ => 3,
+                    }),
+                    Direction::Right => Target::C9Video(match action {
+                        3 => 2,
+                        _ => 0,
+                    }),
+                    Direction::Down => self.first_content(),
+                    Direction::Up => self.first_input_target(),
+                };
+                self.focus(target, controls);
+                return vec![];
+            }
+        }
         if self.recents_open() {
             return self.recent_direction(direction);
         }
@@ -2694,6 +2728,9 @@ impl State {
     }
 
     pub fn activate(&mut self) -> Vec<Effect> {
+        if let Target::C9Video(action) = self.focus {
+            return crate::c9_video::activate(self, action);
+        }
         if self.recents_open() {
             use crate::recents::Command;
             return match self.focus.clone() {
@@ -3575,6 +3612,13 @@ impl State {
     }
 
     pub fn back(&mut self) -> Vec<Effect> {
+        if matches!(self.overlay, Some(Overlay::C9Video)) {
+            self.overlay = None;
+            self.focus = self.first_content();
+            self.dirty = true;
+            return vec![];
+        }
+
         self.pointer = false;
         self.dirty = true;
         if self.moving.take().is_some() {
