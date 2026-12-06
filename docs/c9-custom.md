@@ -87,4 +87,9 @@ The 3.14 package was installed on the C9. Its existing common settings and video
 selections were checked unchanged, and the Home/Gallery root files were checked
 unchanged. After correcting the demuxer package mode, the C9 reported clocked
 video playback with successful frame notifications and no feed errors or retries.
-The final manual full-screen-and-return check is pending while the TV is in use.
+Final on-TV verification passed: the Home button opened Luma 3.14, the full-screen
+helper played its selected 177-clip playlist with an advancing media clock,
+remote input returned to the restored Home and clocked background, Next video
+changed the clip, and a second full-screen-and-return cycle also succeeded.
+The TV was left on the new Home. Frame notifications are not a measurement of
+display FPS; no broader codec or Plex playback claim follows from these checks.
