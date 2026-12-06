@@ -25,8 +25,8 @@ Original presentation timestamps are preserved and compressed H.264 packets are
 fed one second ahead; LG controls display timing. No software video decoding,
 RGB readback or permanent video cache is used. Amazon HEVC clips remain excluded.
 
-On Home, **Next video**, **Full screen** and **Video settings** appear while video
-backgrounds are enabled. **Settings → Wallpapers → Video & screensaver** opens
+On Home, **Next video** and **Full screen** appear while video
+backgrounds are enabled. **Settings → Background → Video & screensaver** opens
 the selection dialog even when a photo background is selected. It provides clip
 selection, shuffle, the Lumen-only idle timer and full-screen playback. The timer
 applies only while Luma's Home is visible; it does not run over another app.
@@ -44,6 +44,18 @@ upstream glass sampling behavior.
 The previous fork's integrated Jellyfin/Plex browser is not part of original Luma
 3.14. Media apps are launched from the dock/drawer; PlxNative is installed separately.
 The old fork and its media settings remain available in the rollback backup.
+
+## Hourly weather widget
+
+**Settings → Widgets → Weather → Widget style → Hourly forecast** restores the
+compact Now plus five-hour forecast through the native widget system. The card
+uses a movable 2×2 footprint and per-instance location, units, icon choice and
+location visibility. Small mode temporarily uses 1×1 and retains the saved style.
+Forecasts share the existing Open-Meteo worker, refresh schedule and Celsius cache;
+no second weather service or UI-thread HTTP work is introduced. Missing future
+values remain unavailable rather than being replaced with sample temperatures.
+See the native [hourly preview](weather-style-hourly.png) and
+[Background settings preview](video-background-settings.png).
 
 ## Home, wake and Gallery
 
@@ -93,3 +105,12 @@ remote input returned to the restored Home and clocked background, Next video
 changed the clip, and a second full-screen-and-return cycle also succeeded.
 The TV was left on the new Home. Frame notifications are not a measurement of
 display FPS; no broader codec or Plex playback claim follows from these checks.
+
+The hourly-weather update was installed and verified on the C9: Bellevue's live
+forecast contained five future hours, the Fahrenheit card rendered correctly,
+and remote navigation opened Video & screensaver from Background settings and
+returned to Home. The existing location/unit, favorites, video selection and
+Home/Gallery hooks were preserved, with a separate pre-update rollback backup.
+All 571 workspace tests passed (two ignored), Clippy/lint/format checks passed,
+and the native mocked weather smoke suite passed. The legacy branch/tag remains
+unchanged.
