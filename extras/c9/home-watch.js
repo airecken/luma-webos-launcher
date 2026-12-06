@@ -81,12 +81,83 @@ function createSaverRouter(deps) {
     );
   };
 }
-module.exports = { createRouter: createRouter, createSaverRouter: createSaverRouter };
+// One launch after boot/readiness, and one after each real standby -> Active
+// transition. Reconnecting subscriptions or restarting this watcher must not
+// repeatedly interrupt an app the viewer has opened.
+function createStartupRouter(deps) {
+  var active = deps.wasActive(),
+    ready = false,
+    needed = !deps.started();
+  var timer = null,
+    pending = false,
+    attempts = 0,
+    generation = 0;
+  function cancel() {
+    generation++;
+    if (timer !== null) deps.cancel(timer);
+    timer = null;
+  }
+  function schedule() {
+    if (!needed || !ready || active !== true || timer !== null || pending || attempts >= 3) return;
+    timer = deps.later(
+      function () {
+        timer = null;
+        if (!needed || !ready || active !== true || !deps.installed()) return;
+        pending = true;
+        attempts++;
+        var token = generation;
+        deps.launch(LAUNCHER, function (ok) {
+          pending = false;
+          if (token !== generation) {
+            schedule();
+            return;
+          }
+          if (ok) {
+            needed = false;
+            deps.markStarted();
+            deps.log('Startup/wake opened Luma');
+          } else {
+            deps.log('Startup/wake launch failed; retaining current Home');
+            schedule();
+          }
+        });
+      },
+      attempts ? 3000 : 5000
+    );
+  }
+  return {
+    foreground: function (reply) {
+      if (!reply || !Array.isArray(reply.foregroundAppInfo)) return;
+      ready = true;
+      schedule();
+    },
+    power: function (reply) {
+      if (!reply || reply.returnValue === false || typeof reply.state !== 'string') return;
+      var next = reply.state === 'Active';
+      if (next !== active) {
+        cancel();
+        if (next) {
+          needed = true;
+          attempts = 0;
+        }
+        active = next;
+        deps.rememberActive(active);
+      }
+      if (!active) cancel();
+      schedule();
+    },
+    stop: cancel
+  };
+}
+module.exports = {
+  createRouter: createRouter,
+  createSaverRouter: createSaverRouter,
+  createStartupRouter: createStartupRouter
+};
 function runWatcher() {
   var fs = require('fs'),
     cp = require('child_process'),
-    child = null,
-    retry = null,
+    subscriptions = [],
     stopping = false;
   var pidFile = '/tmp/lumen-c9-home.pid';
   fs.writeFileSync(pidFile, String(process.pid));
@@ -157,42 +228,79 @@ function runWatcher() {
     },
     log: log
   });
-  function connect() {
-    if (stopping) return;
-    var buffer = '';
-    child = cp.spawn('/usr/bin/luna-send', [
-      '-i',
-      'luna://com.webos.applicationManager/getForegroundAppInfo',
-      '{"subscribe":true,"extraInfo":true}'
-    ]);
-    child.stdout.on('data', function (chunk) {
-      buffer += String(chunk);
-      var lines = buffer.split(/\r?\n/);
-      buffer = lines.pop();
-      lines.forEach(function (line) {
-        try {
-          var reply = JSON.parse(line);
-          route(reply);
-          routeSaver(reply);
-        } catch (err) {
-          log(String(err));
-        }
+  var startupFlag = '/tmp/luma-c9-startup-complete';
+  var powerFlag = '/tmp/luma-c9-power-active';
+  var routeStartup = createStartupRouter({
+    started: function () {
+      return fs.existsSync(startupFlag);
+    },
+    wasActive: function () {
+      try {
+        return fs.readFileSync(powerFlag, 'utf8') === '1';
+      } catch (ignore) {
+        void ignore;
+        return null;
+      }
+    },
+    rememberActive: function (active) {
+      fs.writeFileSync(powerFlag, active ? '1' : '0');
+    },
+    markStarted: function () {
+      fs.writeFileSync(startupFlag, '1');
+    },
+    installed: function () {
+      return fs.existsSync(
+        '/media/developer/apps/usr/palm/applications/' + LAUNCHER + '/appinfo.json'
+      );
+    },
+    launch: function (id, cb) {
+      call('launch', { id: id }, cb);
+    },
+    later: setTimeout,
+    cancel: clearTimeout,
+    log: log
+  });
+  function subscribe(uri, params, receive) {
+    var child = null,
+      retry = null;
+    function connect() {
+      if (stopping) return;
+      var buffer = '';
+      child = cp.spawn('/usr/bin/luna-send', ['-i', uri, JSON.stringify(params)]);
+      child.stdout.on('data', function (chunk) {
+        buffer += String(chunk);
+        var lines = buffer.split(/\r?\n/);
+        buffer = lines.pop();
+        lines.forEach(function (line) {
+          try {
+            receive(JSON.parse(line));
+          } catch (err) {
+            log(String(err));
+          }
+        });
+        if (buffer.length > 65536) buffer = '';
       });
-      if (buffer.length > 65536) buffer = '';
+      child.stderr.on('data', function () {});
+      child.on('error', function (err) {
+        log(String(err));
+      });
+      child.on('close', function () {
+        child = null;
+        if (!stopping) retry = setTimeout(connect, 3000);
+      });
+    }
+    subscriptions.push(function () {
+      if (retry) clearTimeout(retry);
+      if (child) child.kill();
     });
-    child.stderr.on('data', function () {});
-    child.on('error', function (err) {
-      log(String(err));
-    });
-    child.on('close', function () {
-      child = null;
-      if (!stopping) retry = setTimeout(connect, 3000);
-    });
+    connect();
   }
   function stop() {
     stopping = true;
-    if (retry) clearTimeout(retry);
-    if (child) child.kill();
+    routeStartup.stop();
+    subscriptions.forEach(function (close) {
+      close();
+    });
     try {
       if (fs.readFileSync(pidFile, 'utf8') === String(process.pid)) fs.unlinkSync(pidFile);
     } catch (ignore) {
@@ -205,7 +313,20 @@ function runWatcher() {
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
   log('C9 Home router started');
-  connect();
+  subscribe(
+    'luna://com.webos.applicationManager/getForegroundAppInfo',
+    { subscribe: true, extraInfo: true },
+    function (reply) {
+      route(reply);
+      routeSaver(reply);
+      routeStartup.foreground(reply);
+    }
+  );
+  subscribe(
+    'luna://com.webos.service.tvpower/power/getPowerState',
+    { subscribe: true },
+    routeStartup.power
+  );
 }
 
 if (require.main === module) runWatcher();

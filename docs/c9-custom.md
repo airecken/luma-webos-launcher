@@ -60,9 +60,19 @@ is conditional on its existing enable flag and installed app. This file is a
 reference for that existing root integration; an ordinary IPK installation does
 not install or replace system hooks.
 
-The existing persistent startup hook and Gallery installation were preserved.
-The previous launcher remains installed for rollback. Do not also enable another
-Home takeover mechanism: use one router at a time.
+The persistent root hook at /var/lib/webosbrew/init.d/60-lumen-c9-home starts
+this watcher on boot. Once both the app manager and active display are ready,
+it waits five seconds and opens Luma. It also opens Luma after a real standby to
+Active power transition. Per-boot markers prevent watcher restarts or subscription
+reconnections from stealing focus repeatedly. Failed launches retry up to three
+times; turning the display off cancels a pending launch. The Gallery integration
+and previous launcher remain installed for rollback.
+
+Homebrew's crash-recovery failsafe intentionally skips user startup hooks for that
+boot. This integration leaves that safeguard intact; normal boot startup resumes
+after failsafe has cleared. Do not also enable another Home takeover mechanism:
+use one router at a time. Updating the ordinary IPK does not install this root
+integration automatically.
 
 ## Streaming and storage
 
