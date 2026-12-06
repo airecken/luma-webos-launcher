@@ -64,7 +64,11 @@ pub fn activate(state: &mut State, action: usize) -> Vec<Effect> {
         }
         8 => {
             state.overlay = None;
-            state.focus = state.first_content();
+            state.focus = if state.page == Page::Settings {
+                Target::C9Video(0)
+            } else {
+                state.first_content()
+            };
         }
         index if index >= 100 => {
             save = video_catalog::toggle(&mut state.preferences.video_excluded, index - 100);

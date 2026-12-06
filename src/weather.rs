@@ -121,16 +121,32 @@ pub fn format_temperature(celsius: f64, unit: Unit) -> String {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+pub struct HourForecast {
+    pub hour: u8,
+    pub temperature: f64,
+    pub code: u8,
+    pub is_day: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
 pub struct Reading {
     pub temperature: f64,
     pub code: u8,
     pub is_day: bool,
+    #[serde(default)]
+    pub hours: [Option<HourForecast>; 5],
 }
 impl Reading {
     pub fn valid(self) -> bool {
         self.temperature.is_finite()
             && (-100.0..=70.0).contains(&self.temperature)
             && self.code <= 99
+            && self.hours.iter().flatten().all(|hour| {
+                hour.hour < 24
+                    && hour.temperature.is_finite()
+                    && (-100.0..=70.0).contains(&hour.temperature)
+                    && hour.code <= 99
+            })
     }
 }
 pub fn parse_reading(value: &Value) -> Result<Reading, String> {
@@ -145,6 +161,7 @@ pub fn parse_reading(value: &Value) -> Result<Reading, String> {
             temperature,
             code: code as u8,
             is_day: day == 1.,
+            hours: parse_hours(value),
         };
         if reading.valid() {
             return Ok(reading);
@@ -152,6 +169,59 @@ pub fn parse_reading(value: &Value) -> Result<Reading, String> {
     }
     Err("The weather service returned an unreadable reading.".into())
 }
+// Open-Meteo uses the same location-local ISO clock for current and hourly data.
+// Validate complete timestamps before comparing; never invent missing temperatures.
+fn parse_hours(value: &Value) -> [Option<HourForecast>; 5] {
+    let format =
+        time::format_description::parse_borrowed::<2>("[year]-[month]-[day]T[hour]:[minute]")
+            .expect("valid weather timestamp format");
+    let parse = |stamp: &Value| time::PrimitiveDateTime::parse(stamp.as_str()?, &format).ok();
+    let mut hours = [None; 5];
+    let Some(current) = parse(&value["current"]["time"]) else {
+        return hours;
+    };
+    let Some(times) = value["hourly"]["time"].as_array() else {
+        return hours;
+    };
+    let mut previous = current;
+    let mut count = 0;
+    for (index, stamp) in times.iter().take(72).enumerate() {
+        let Some(stamp) = parse(stamp).filter(|stamp| *stamp > previous) else {
+            continue;
+        };
+        let Some(temperature) = value["hourly"]["temperature_2m"][index]
+            .as_f64()
+            .filter(|temp| temp.is_finite() && (-100.0..=70.0).contains(temp))
+        else {
+            continue;
+        };
+        let Some(code) = value["hourly"]["weather_code"][index]
+            .as_u64()
+            .filter(|code| *code <= 99)
+        else {
+            continue;
+        };
+        let Some(day) = value["hourly"]["is_day"][index]
+            .as_u64()
+            .filter(|day| *day <= 1)
+        else {
+            continue;
+        };
+        hours[count] = Some(HourForecast {
+            hour: stamp.hour(),
+            temperature,
+            code: code as u8,
+            is_day: day == 1,
+        });
+        previous = stamp;
+        count += 1;
+        if count == hours.len() {
+            break;
+        }
+    }
+    hours
+}
+
 pub fn parse_locations(value: &Value) -> Result<Vec<Location>, String> {
     if !value.is_object()
         || value["error"] == true

@@ -841,7 +841,7 @@ impl State {
 
     pub fn backgrounds_viewport(&self) -> Rect {
         let content = self.content_viewport();
-        Rect::new(620., 244.8, 1160., content.y + content.h - 244.8)
+        Rect::new(620., 332.8, 1160., content.y + content.h - 332.8)
     }
 
     pub fn attributions_viewport(&self) -> Rect {
@@ -1483,17 +1483,10 @@ impl State {
                 self.focus(Target::C9Video(3), controls);
                 return vec![];
             }
-            if let Target::C9Video(action) = self.focus {
+            if let Target::C9Video(_) = self.focus {
                 let target = match direction {
-                    Direction::Left => Target::C9Video(match action {
-                        0 => 2,
-                        2 => 3,
-                        _ => 3,
-                    }),
-                    Direction::Right => Target::C9Video(match action {
-                        3 => 2,
-                        _ => 0,
-                    }),
+                    Direction::Left => Target::C9Video(3),
+                    Direction::Right => Target::C9Video(2),
                     Direction::Down => self.first_content(),
                     Direction::Up => self.first_input_target(),
                 };
@@ -1816,6 +1809,7 @@ impl State {
                     Target::Choice(0),
                     Target::Choice(1),
                     Target::Choice(2),
+                    Target::Choice(3),
                 ]),
                 Some(Subpage::Clock) => Some(&[Target::ClockFormat, Target::ClockTimeFormat]),
                 _ => None,
@@ -1869,6 +1863,7 @@ impl State {
                     ) => 2,
                     Some(Subpage::RecentApps) => crate::model::RecentAppsBehavior::ALL.len(),
                     Some(Subpage::WeatherIcons) => crate::model::WeatherIconStyle::ALL.len(),
+                    Some(Subpage::WeatherStyle) => crate::model::WeatherStyle::ALL.len(),
                     Some(Subpage::InputIcons(_)) => crate::model::INPUT_ICONS.len() + 1,
                     Some(Subpage::Language) => Language::ALL.len(),
                     Some(Subpage::DateFormat) => crate::model::DateFormat::ALL.len(),
@@ -2168,12 +2163,8 @@ impl State {
                     }
                     Direction::Up => {
                         self.focus(
-                            if index == 2 {
-                                Target::WallpaperCycle
-                            } else if index == 1 {
-                                Target::WallpaperGradient
-                            } else if index < 3 {
-                                Target::UploadWallpaper
+                            if index < 3 {
+                                Target::C9Video(0)
                             } else {
                                 Target::Background(index - 3)
                             },
@@ -2193,9 +2184,19 @@ impl State {
                     _ => {}
                 }
             }
-            if self.focus == Target::UploadWallpaper {
+            if self.focus == Target::C9Video(0) && self.page == Page::Settings && self.section == 1
+            {
                 match direction {
                     Direction::Down => self.focus(Target::Background(0), controls),
+                    Direction::Up => self.focus(Target::UploadWallpaper, controls),
+                    Direction::Left => self.focus(Target::Sidebar(1), controls),
+                    Direction::Right => return self.activate(),
+                }
+                return vec![];
+            }
+            if self.focus == Target::UploadWallpaper {
+                match direction {
+                    Direction::Down => self.focus(Target::C9Video(0), controls),
                     Direction::Up => self.focus(Target::SettingsMenu, controls),
                     Direction::Left => self.focus(Target::Sidebar(1), controls),
                     Direction::Right => self.focus(Target::WallpaperGradient, controls),
@@ -2207,10 +2208,7 @@ impl State {
                     Direction::Right => self.focus(Target::WallpaperCycle, controls),
                     Direction::Left => self.focus(Target::UploadWallpaper, controls),
                     Direction::Up => self.focus(Target::SettingsMenu, controls),
-                    Direction::Down => self.focus(
-                        Target::Background(1.min(self.background_count().saturating_sub(1))),
-                        controls,
-                    ),
+                    Direction::Down => self.focus(Target::C9Video(0), controls),
                 }
                 return vec![];
             }
@@ -2219,10 +2217,7 @@ impl State {
                     Direction::Right => {}
                     Direction::Left => self.focus(Target::WallpaperGradient, controls),
                     Direction::Up => self.focus(Target::SettingsMenu, controls),
-                    Direction::Down => self.focus(
-                        Target::Background(2.min(self.background_count().saturating_sub(1))),
-                        controls,
-                    ),
+                    Direction::Down => self.focus(Target::C9Video(0), controls),
                 }
                 return vec![];
             }
@@ -3614,7 +3609,11 @@ impl State {
     pub fn back(&mut self) -> Vec<Effect> {
         if matches!(self.overlay, Some(Overlay::C9Video)) {
             self.overlay = None;
-            self.focus = self.first_content();
+            self.focus = if self.page == Page::Settings {
+                Target::C9Video(0)
+            } else {
+                self.first_content()
+            };
             self.dirty = true;
             return vec![];
         }

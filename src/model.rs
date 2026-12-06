@@ -256,6 +256,7 @@ pub enum WeatherStyle {
     Compact,
     #[default]
     OneLine,
+    Hourly,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -309,7 +310,7 @@ impl WeatherIconStyle {
 }
 
 impl WeatherStyle {
-    pub const ALL: [Self; 3] = [Self::Standard, Self::Compact, Self::OneLine];
+    pub const ALL: [Self; 4] = [Self::Standard, Self::Compact, Self::OneLine, Self::Hourly];
 
     pub fn label_key(self) -> &'static str {
         match self {
@@ -317,6 +318,7 @@ impl WeatherStyle {
             Self::NoIcon => "weatherStyleNoIcon",
             Self::Compact => "weatherStyleCompact",
             Self::OneLine => "weatherStyleOneLine",
+            Self::Hourly => "weatherStyleHourly",
         }
     }
 

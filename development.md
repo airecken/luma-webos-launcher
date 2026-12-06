@@ -260,15 +260,17 @@ other apps need manual hardware verification. A desktop-only backend check is av
 The unavailable-backend check runs with
 `SDL_AUDIODRIVER=luma-unavailable cargo test --locked --bin luma unavailable_audio_ -- --ignored --test-threads=1`.
 
-Weather → Widget style persists `weather_style` (`standard`, `compact`, or `one_line`, the default).
+Weather → Widget style persists `weather_style` (`standard`, `compact`, `one_line` (the default), or `hourly`).
+The 2×2 hourly style shows Now and five future location-local hours, respects per-widget units, icons and location visibility, and uses the existing worker/cache. Small mode remains 1×1 and restores the saved style when expanded.
+C9 video and screensaver controls live under Settings → Background.
 Unset weather positions default to column 0, row 1 below Greeting. Saved styles and positions
 remain unchanged. Home and Settings use the same native layout and painting functions.
-The picker shows all three designs with offline sample weather, using the saved
+The picker shows all four designs with offline sample weather, using the saved
 temperature unit and location visibility. Browsing does not change preferences or fetch a forecast. OK/click
 saves a style and returns to Weather, while Back/Left cancels without changing the style.
 The Show icon toggle reclaims the icon column when off. Compact uses two lines, with a small icon,
-condition and optional location on the second. All styles and sizes use one “City · Condition”
-detail line when a reading is available, without a separate city heading. With location names
+condition and optional location on the second. Inline styles use one “City · Condition”
+detail line when a reading is available. The hourly card uses a separate city heading. With location names
 hidden the line contains only the condition. Cached-reading warnings and setup/error states
 remain visible. `xvfb-run -a pnpm screenshots --weather-styles` captures all designs and
 the settings preview using the native renderer and loopback-only cached sample weather.

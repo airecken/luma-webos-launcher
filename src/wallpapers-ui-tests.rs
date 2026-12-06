@@ -220,7 +220,11 @@ fn gradient_toggle_is_saved_stable_and_switches_bundled_and_uploaded_images() {
         );
     }
     state.direction(Direction::Down, &controls(&state));
+    assert_eq!(state.focus, Target::C9Video(0));
+    state.direction(Direction::Down, &controls(&state));
     assert_eq!(state.focus, Target::Background(0));
+    state.direction(Direction::Up, &controls(&state));
+    assert_eq!(state.focus, Target::C9Video(0));
     state.direction(Direction::Up, &controls(&state));
     assert_eq!(state.focus, Target::UploadWallpaper);
     state.direction(Direction::Right, &controls(&state));
@@ -337,6 +341,8 @@ fn upload_is_modal_and_close_restores_its_exact_parent() {
     state.section = 1;
     state.focus = Target::Background(0);
     state.direction(Direction::Up, &controls(&state));
+    assert_eq!(state.focus, Target::C9Video(0));
+    state.direction(Direction::Up, &controls(&state));
     assert_eq!(state.focus, Target::UploadWallpaper);
     assert!(state.activate().is_empty());
     assert!(matches!(state.overlay, Some(Overlay::WallpaperUpload)));
@@ -351,6 +357,8 @@ fn upload_is_modal_and_close_restores_its_exact_parent() {
     assert!(state.overlay.is_none());
     assert_eq!(state.focus, Target::UploadWallpaper);
     assert_eq!(state.section, 1);
+    state.direction(Direction::Down, &controls(&state));
+    assert_eq!(state.focus, Target::C9Video(0));
     state.direction(Direction::Down, &controls(&state));
     assert_eq!(state.focus, Target::Background(0));
 }
@@ -486,6 +494,7 @@ fn gallery_scrolls_behind_fixed_controls_without_clipping_or_fades() {
     let scrolled = scene(&state);
     for target in [
         Target::UploadWallpaper,
+        Target::C9Video(0),
         Target::Sidebar(0),
         Target::Sidebar(1),
         Target::Sidebar(crate::state::SYSTEM_SECTION),
@@ -569,7 +578,7 @@ fn scrolled_backgrounds_cannot_capture_upload_or_sidebar_pointer_hits() {
     );
     assert_eq!(
         state.hit_test(&gallery, 900., 260.),
-        Some(Target::Background(0))
+        Some(Target::C9Video(0))
     );
 }
 
@@ -596,7 +605,7 @@ fn remote_background_focus_stays_below_the_fixed_upload_action() {
     }
     assert_eq!(state.focus, Target::Background(2));
     state.direction(Direction::Up, &controls(&state));
-    assert_eq!(state.focus, Target::WallpaperCycle);
+    assert_eq!(state.focus, Target::C9Video(0));
 }
 
 #[test]

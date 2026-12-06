@@ -49,11 +49,14 @@ const weatherConfiguration = (name) => ({
   weather_show_icon:
     !name.includes('no-icons') && !name.includes('none-picker') && name !== 'weather-style-no-icon',
   weather_show_location: name !== 'weather-style-private' && name !== 'weather-icon-picker',
-  weather_style: name.includes('one-line')
-    ? 'one_line'
-    : name === 'weather-style-compact'
-      ? 'compact'
-      : 'standard',
+  weather_style:
+    name === 'weather-style-hourly'
+      ? 'hourly'
+      : name.includes('one-line')
+        ? 'one_line'
+        : name === 'weather-style-compact'
+          ? 'compact'
+          : 'standard',
   ...(name === 'weather-setup' ? { weather_location: null } : {}),
   ...(name === 'weather-style-one-line-below-greeting'
     ? { weather_position: { column: 0, row: 1 } }
@@ -71,6 +74,7 @@ const captures = weatherIconPreviews
       ['weather-style-one-line-picker', `${weatherPage},down,down,enter`],
       ['weather-style-no-icons', `${weatherPage},down,down,enter`],
       ['weather-icon-none-picker', `${weatherPage},down,down,enter,up,up`],
+      ['weather-style-hourly', 'home'],
       ['weather-style-standard', 'home'],
       ['weather-style-compact', 'home'],
       ['weather-style-no-icon', 'home'],
@@ -93,6 +97,7 @@ const captures = weatherIconPreviews
       ]
     : weatherPreviews
       ? [
+          ['weather-style-hourly', 'home'],
           ['weather-style-standard', 'home'],
           ['weather-style-no-icon', 'home'],
           ['weather-style-compact', 'home'],
@@ -112,6 +117,7 @@ const captures = weatherIconPreviews
           ]
         : [
             ['home', 'home'],
+            ['video-background-settings', 'settings,down,down,down,right,down'],
             ['weather-setup', 'home,up,down'],
             ['apps', 'apps,down'],
             ['settings', 'settings'],
@@ -158,7 +164,13 @@ try {
                   }
                 : name === 'weather-setup'
                   ? { ...configuration, weather_location: null }
-                  : configuration,
+                  : name === 'home'
+                    ? {
+                        ...configuration,
+                        weather_style: 'hourly',
+                        weather_position: { column: 4, row: 0 },
+                      }
+                    : configuration,
       ),
     );
     await fs.writeFile(
@@ -166,7 +178,17 @@ try {
       JSON.stringify({
         key: '48.2085,16.3721',
         updated_at: Math.floor(Date.now() / 1000),
-        reading: { temperature: 14.2, code: 2, is_day: true },
+        reading: {
+          temperature: 14.2,
+          code: 2,
+          is_day: true,
+          hours: Array.from({ length: 5 }, (_, index) => ({
+            hour: (21 + index) % 24,
+            temperature: 13 - index,
+            code: 2,
+            is_day: false,
+          })),
+        },
       }),
     );
     run(binary, [

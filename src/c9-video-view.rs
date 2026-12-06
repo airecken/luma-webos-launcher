@@ -16,16 +16,22 @@ fn button(out: &mut Scene, state: &State, action: usize, label: &str, rect: Rect
     );
     out.control(target, rect, false);
 }
-pub fn settings_control(out: &mut Scene, state: &State, _assets: &Assets) {
-    if state.section == 1 && state.subpage.is_none() {
-        button(
-            out,
-            state,
-            0,
-            "Video & screensaver",
-            Rect::new(640., 164.8, 248., 64.),
-        );
-    }
+pub fn settings_control(out: &mut Scene, state: &State, assets: &Assets) {
+    row(
+        out,
+        state,
+        assets,
+        Row {
+            target: Target::C9Video(0),
+            rect: Rect::new(640., 252.8, 1120., 64.),
+            title: "Video & screensaver",
+            icon: Some("settings"),
+            value: None,
+            description: None,
+            selected: false,
+            chevron: true,
+        },
+    );
 }
 pub fn home_controls(out: &mut Scene, state: &State, _assets: &Assets) {
     if state.preferences.background != "video" {
@@ -39,13 +45,6 @@ pub fn home_controls(out: &mut Scene, state: &State, _assets: &Assets) {
         2,
         "Full screen",
         Rect::new(300., 132., 200., 56.),
-    );
-    button(
-        out,
-        state,
-        0,
-        "Video settings",
-        Rect::new(516., 132., 230., 56.),
     );
 }
 pub fn menu(out: &mut Scene, state: &State, _assets: &Assets) {

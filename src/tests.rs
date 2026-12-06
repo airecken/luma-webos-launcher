@@ -2022,6 +2022,7 @@ fn weather_units_save_without_replacing_celsius_cache_and_removal_keeps_city() {
             temperature: 14.2,
             code: 2,
             is_day: true,
+            hours: [None; 5],
         },
     });
     state.focus = Target::WeatherTemperature;

@@ -1,6 +1,8 @@
 //! Remote-first Liquid Glass surfaces in a logical 1920×1080 layout.
 #[path = "c9-video-view.rs"]
 mod c9_video_view;
+#[path = "hourly-weather-view.rs"]
+mod hourly_weather_view;
 
 use crate::{
     i18n::Language,
@@ -569,9 +571,6 @@ pub fn scene(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
         Page::Home => home(&mut out, state, assets, now),
         Page::Apps => library(&mut out, state, assets, now),
         Page::Settings => settings(&mut out, state, assets),
-    }
-    if state.page == Page::Settings && state.overlay.is_none() {
-        c9_video_view::settings_control(&mut out, state, assets);
     }
     if state.page == Page::Home && state.overlay.is_none() {
         c9_video_view::home_controls(&mut out, state, assets);
@@ -1393,6 +1392,10 @@ fn home_widgets(out: &mut Scene, state: &State, assets: &Assets, now: OffsetDate
         }
         if widget.kind() == HomeWidget::Weather {
             let config = state.preferences.weather_settings(widget);
+            if config.style == crate::model::WeatherStyle::Hourly && !config.small {
+                hourly_weather_view::render(out, state, assets, widget, cell, false);
+                continue;
+            }
             if config.small
                 || (config.style == crate::model::WeatherStyle::OneLine
                     && config
@@ -1852,6 +1855,7 @@ fn weather_summary_layout_for(
             temperature: 14.2,
             code: 2,
             is_day: true,
+            hours: [None; 5],
         })
     } else {
         place.and_then(|place| weather.reading(place))
@@ -2345,6 +2349,7 @@ fn row(out: &mut Scene, state: &State, assets: &Assets, row: Row<'_>) {
     } else if matches!(
         row.target,
         Target::UploadWallpaper
+            | Target::C9Video(0)
             | Target::WallpaperCycle
             | Target::WidgetAdd
             | Target::WidgetReset
@@ -2424,6 +2429,7 @@ fn row(out: &mut Scene, state: &State, assets: &Assets, row: Row<'_>) {
     let scrollable = !matches!(
         row.target,
         Target::UploadWallpaper
+            | Target::C9Video(0)
             | Target::WallpaperCycle
             | Target::WallpaperGradient
             | Target::WidgetAdd
@@ -2665,6 +2671,25 @@ fn weather_style_settings(out: &mut Scene, state: &State, assets: &Assets) {
         // Match the outer 48px corners with a 20px inset: 48 - 20 = 28.
         let preview = Rect::new(1040., rect.y + 20., 700., rect.h - 40.);
         out.shape(preview, 28., c(0x192129, 1.));
+        if style == crate::model::WeatherStyle::Hourly {
+            hourly_weather_view::render(
+                out,
+                state,
+                assets,
+                state.active_weather,
+                preview.inset(10.),
+                true,
+            );
+            if style
+                == state
+                    .preferences
+                    .weather_settings(state.active_weather)
+                    .style
+            {
+                weather_preview_checkmark(out, assets, rect);
+            }
+            continue;
+        }
         let summary = weather_summary_layout_for(state, assets, style, true, state.active_weather);
         let scale = 0.5_f32.min((preview.w - 64.) / summary.width);
         paint_weather_summary(
@@ -3490,6 +3515,7 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets) {
                     chevron: false,
                 },
             );
+            c9_video_view::settings_control(out, state, assets);
             // Fixed actions sit above the gallery, without cutting off scrolling cards.
             let actions = out.draw.split_off(actions_start);
             for index in 0..state.background_count() {
@@ -3497,7 +3523,7 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets) {
                 let custom = state.wallpapers.iter().find(|item| item.id == id);
                 let rect = Rect::new(
                     640. + (index % 3) as f32 * 380.,
-                    252.8 + (index / 3) as f32 * 226.5 - s,
+                    340.8 + (index / 3) as f32 * 226.5 - s,
                     360.,
                     202.5,
                 );

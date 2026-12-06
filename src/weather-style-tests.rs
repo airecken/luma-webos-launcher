@@ -25,6 +25,7 @@ fn configured() -> State {
             temperature: 14.2,
             code: 2,
             is_day: true,
+            hours: [None; 5],
         },
     });
     state.preferences.weather_location = Some(location);
@@ -85,7 +86,7 @@ fn appearance_controls_live_inside_widget_style_and_update_previews_immediately(
     state.activate();
     assert_eq!(state.subpage, Some(Subpage::WeatherStyle));
     assert_eq!(state.focus, Target::WeatherIcons);
-    assert_eq!(weather_icons(&state).len(), 3);
+    assert_eq!(weather_icons(&state).len(), 4);
     assert!(scene(&state).draw.iter().any(|draw| matches!(draw, Draw::TintedImage(path, ..) if path.ends_with("weather-kickstand-partly-cloudy.lvec"))));
     state.direction(Direction::Down, &controls(&state));
     assert_eq!(state.focus, Target::Choice(0));
@@ -411,7 +412,7 @@ fn selected_icon_and_location_settings_drive_every_layout_preview_and_home_size(
             if icons == WeatherIconStyle::None {
                 assert!(weather_icons(&state).is_empty());
             } else {
-                assert_eq!(count, 3);
+                assert_eq!(count, 4);
             }
             assert_eq!(
                 rendered.draw.iter().any(|draw| matches!(draw,
@@ -798,7 +799,7 @@ fn home_styles_share_content_and_keep_the_dock_fixed() {
         let top_label = "14°C";
         assert!(
             rendered.draw.iter().any(|draw| matches!(draw,
-            Draw::Text(label, rect, ..) if label == top_label && rect.y == 188.)),
+            Draw::Text(label, rect, ..) if label == top_label && rect.y == if style == WeatherStyle::Hourly { 236. } else { 188. })),
             "Weather content must align with the top of its default grid cell"
         );
         assert!(
@@ -815,6 +816,7 @@ fn home_styles_share_content_and_keep_the_dock_fixed() {
         );
         let icons = weather_icons(&state);
         match style {
+            WeatherStyle::Hourly => assert_eq!(icons[0].w, 112.),
             WeatherStyle::Standard => assert_eq!(icons[0].w, 144.),
             WeatherStyle::NoIcon => assert!(icons.is_empty()),
             WeatherStyle::OneLine => {
@@ -835,7 +837,7 @@ fn home_styles_share_content_and_keep_the_dock_fixed() {
 }
 
 #[test]
-fn every_style_and_size_combines_city_and_condition_without_a_separate_city_header() {
+fn inline_styles_combine_city_and_condition_while_hourly_has_a_city_header() {
     for style in WeatherStyle::ALL {
         for small in [false, true] {
             for language in crate::i18n::Language::ALL {
@@ -843,6 +845,17 @@ fn every_style_and_size_combines_city_and_condition_without_a_separate_city_head
                 state.preferences.language = language;
                 state.preferences.weather_style = style;
                 state.preferences.weather_small = small;
+                if style == WeatherStyle::Hourly && !small {
+                    let rendered = scene(&state);
+                    assert!(
+                        rendered
+                            .draw
+                            .iter()
+                            .any(|draw| matches!(draw, Draw::Text(label, ..) if label == "Vienna"))
+                    );
+                    assert!(rendered.draw.iter().any(|draw|matches!(draw, Draw::Text(label, ..) if label == language.t("partlyCloudy"))));
+                    continue;
+                }
                 let expected = format!("Vienna · {}", language.t("partlyCloudy"));
                 let rendered = scene(&state);
                 assert!(
@@ -977,6 +990,7 @@ fn weather_grid_keeps_original_temperature_typography_and_spacing() {
         let expected_size = match weather_style {
             WeatherStyle::Compact => 88.,
             WeatherStyle::OneLine => 26.,
+            WeatherStyle::Hourly => 64.,
             _ => 112.,
         };
         assert_eq!(font.size, expected_size);
@@ -1033,7 +1047,7 @@ fn style_picker_previews_every_design_offline_and_only_saves_on_selection() {
             Some(Target::Choice(index))
         );
     }
-    assert_eq!(weather_icons(&state).len(), 3);
+    assert_eq!(weather_icons(&state).len(), 4);
     state.focus = Target::Choice(0);
     assert!(state.preferences.weather_location.is_none());
     assert!(!state.weather.fetching());
@@ -1073,4 +1087,87 @@ fn every_style_keeps_setup_and_error_messages_accessible() {
         assert!(scene(&state).draw.iter().any(|draw| matches!(draw,
             Draw::Text(label, ..) if label == state.preferences.language.t("weatherUnavailable"))));
     }
+}
+
+#[test]
+fn hourly_style_uses_widget_picker_units_placement_and_small_mode() {
+    let mut state = configured();
+    state.weather.cache.as_mut().unwrap().reading.hours = std::array::from_fn(|index| {
+        Some(weather::HourForecast {
+            hour: index as u8,
+            temperature: index as f64,
+            code: 2,
+            is_day: false,
+        })
+    });
+    state.open(2);
+    state.section = WIDGETS_SECTION;
+    state.subpage = Some(Subpage::WeatherStyle);
+    state.focus = Target::Choice(2);
+    state.direction(Direction::Down, &controls(&state));
+    assert_eq!(state.focus, Target::Choice(3));
+    state.activate();
+    assert_eq!(state.preferences.weather_style, WeatherStyle::Hourly);
+    assert_eq!(
+        state
+            .preferences
+            .widget_span(crate::model::HomeWidget::Weather),
+        (2, 2)
+    );
+    state.preferences.temperature_unit = weather::Unit::Fahrenheit;
+    state.preferences.hour_24 = true;
+    state.open(0);
+    let rendered = scene(&state);
+    for expected in ["Now", "00:00", "04:00", "32°F", "58°F"] {
+        assert!(
+            rendered
+                .draw
+                .iter()
+                .any(|d| matches!(d, Draw::Text(label, ..) if label==expected)),
+            "missing {expected}"
+        );
+    }
+    state.preferences.toggle_weather_size();
+    assert_eq!(
+        state
+            .preferences
+            .widget_span(crate::model::HomeWidget::Weather),
+        (1, 1)
+    );
+    state.preferences.toggle_weather_size();
+    assert_eq!(state.preferences.weather_style, WeatherStyle::Hourly);
+    state.preferences.weather_show_location = false;
+    assert!(
+        !scene(&state)
+            .draw
+            .iter()
+            .any(|d| matches!(d, Draw::Text(label, ..) if label.contains("Vienna")))
+    );
+}
+
+#[test]
+fn video_settings_live_in_background_and_remote_can_reach_them() {
+    let mut state = configured();
+    state.preferences.background = "video".into();
+    state.open(0);
+    assert!(
+        !controls(&state)
+            .iter()
+            .any(|c| c.target == Target::C9Video(0))
+    );
+    state.open(2);
+    state.section = 1;
+    state.focus = Target::UploadWallpaper;
+    state.direction(Direction::Down, &controls(&state));
+    assert_eq!(state.focus, Target::C9Video(0));
+    assert!(
+        controls(&state)
+            .iter()
+            .any(|c| c.target == Target::C9Video(0))
+    );
+    state.activate();
+    assert!(matches!(
+        state.overlay,
+        Some(crate::state::Overlay::C9Video)
+    ));
 }

@@ -67,6 +67,8 @@ const server = http.createServer((request, response) => {
   }
   if (url.pathname === '/v1/forecast') {
     assert.equal(url.searchParams.get('temperature_unit'), 'celsius');
+    assert.equal(url.searchParams.get('hourly'), 'temperature_2m,weather_code,is_day');
+    assert.equal(url.searchParams.get('forecast_days'), '2');
     assert.equal(url.searchParams.get('current'), 'temperature_2m,is_day,weather_code');
     if (forecastMode === 'fail') return json({}, 503);
     if (forecastMode === 'malformed')
