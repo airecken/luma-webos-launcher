@@ -170,4 +170,8 @@ A temporary one-minute Home idle timer launched a saved two-work selection;
 labels faded automatically, the slideshow advanced, and a remote key returned to
 Home. The original ten-minute timer, 120-second artwork interval, favorites and
 saved selection were restored. The stopped Home router was restarted and remained
-running during the checks; this was not a cold-boot test.
+running during the checks. A subsequent full TV reboot on December 6 was verified
+by a changed kernel boot ID. The boot hook started a fresh watcher and logged
+`Startup/wake opened Luma`; the foreground changed from HDMI 2 to Luma without
+sending Home or an application-launch request. The captured Home screen showed
+the customized layout after startup.
