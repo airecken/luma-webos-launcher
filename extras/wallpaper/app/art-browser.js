@@ -276,6 +276,15 @@ function artBrowserInit(catalog) {
   var search = artElement('input');
   search.id = 'art-browser-search';
   search.type = 'text';
+  // Merely navigating past Search must not summon LG's virtual keyboard.
+  search.readOnly = true;
+  search.addEventListener('click', function () {
+    if (search.readOnly) {
+      search.readOnly = false;
+      search.blur();
+      search.focus();
+    }
+  });
   search.placeholder = 'Search art or artists';
   search.setAttribute('data-art-nav', '1');
   search.addEventListener('input', function () {
@@ -349,20 +358,29 @@ function artBrowserKey(event) {
     }
     return false;
   }
+  var active = document.activeElement;
+  if (active && active.tagName === 'INPUT') {
+    if (key === 13 && active.readOnly) {
+      active.readOnly = false;
+      active.blur();
+      active.focus();
+      return true;
+    }
+    if (!active.readOnly) {
+      if (key === 13 || key === 27 || key === 461) {
+        active.readOnly = true;
+        active.blur();
+        artBrowserFilters.query = active.value;
+        artBrowserPage = 0;
+        artBrowserRender(true);
+        return true;
+      }
+      return false;
+    }
+  }
   if (key === 27 || key === 461) {
     leave();
     return true;
-  }
-  var active = document.activeElement;
-  if (active && active.tagName === 'INPUT') {
-    if (key === 13) {
-      active.blur();
-      artBrowserFilters.query = active.value;
-      artBrowserPage = 0;
-      artBrowserRender(true);
-      return true;
-    }
-    return false;
   }
   if (key === 13) {
     if (active && active.click) active.click();

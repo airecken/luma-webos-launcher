@@ -201,3 +201,55 @@ test('an unattended art browser becomes an artwork display and hiding cancels it
   p.events.visibilitychange();
   assert.equal(p.timers.size, 0);
 });
+test('remote arrows pass Search without opening the keyboard; OK edits and Back returns to browsing', () => {
+  const p = player({ url: 'https://example.com/video.mp4' });
+  const rect = (top) => ({ left: 100, top, width: 200, height: 50 });
+  const search = {
+    tagName: 'INPUT',
+    readOnly: true,
+    value: 'Monet',
+    getBoundingClientRect: () => rect(200),
+    focus() {
+      p.document.activeElement = this;
+    },
+    blur() {
+      p.document.activeElement = null;
+    },
+  };
+  const tab = {
+    tagName: 'BUTTON',
+    getBoundingClientRect: () => rect(100),
+    focus() {
+      p.document.activeElement = this;
+    },
+  };
+  p.sandbox.artBrowserSession = true;
+  p.sandbox.artBrowserVisible = true;
+  p.document.querySelectorAll = () => [search, tab];
+  p.document.activeElement = search;
+  p.sandbox.artBrowserKey({ keyCode: 38 });
+  assert.equal(p.document.activeElement, tab);
+  assert.equal(search.readOnly, true);
+  p.document.activeElement = search;
+  p.sandbox.artBrowserKey({ keyCode: 13 });
+  assert.equal(search.readOnly, false);
+  let renders = 0;
+  p.sandbox.artBrowserRender = () => renders++;
+  p.sandbox.artBrowserKey({ keyCode: 461 });
+  assert.equal(search.readOnly, true);
+  assert.equal(renders, 1);
+  assert.equal(p.closed(), 0);
+  assert.equal(p.sandbox.artBrowserFilters.query, 'Monet');
+});
+
+test('art requested while hidden begins when webOS presents the app', () => {
+  const p = player({ mode: 'art', collection: 'reframed', shuffle: false }, { catalog });
+  p.document.hidden = true;
+  p.completeImage();
+  assert.equal(p.sandbox.artState().loaded, false);
+  p.document.hidden = false;
+  p.events.visibilitychange();
+  p.completeImage();
+  assert.equal(p.sandbox.artState().loaded, true);
+  assert.equal(p.sandbox.artState().title, 'Title <script>');
+});

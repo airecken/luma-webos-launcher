@@ -152,6 +152,9 @@ document.addEventListener('visibilitychange', function () {
     clearTimeout(playTimer);
     clearTimeout(errorTimer);
     video.pause();
+  } else if (artActive && !artLoaded && !artBrowserVisible && artItems.length) {
+    // Cached local images can finish before webOS presents a relaunched app.
+    artAdvance();
   }
 });
 start();

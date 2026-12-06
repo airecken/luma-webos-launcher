@@ -156,4 +156,18 @@ backup. Native desktop Home/settings captures were inspected, all 577 Rust
 workspace tests passed (two ignored), and release/integration plus focused art
 lifecycle tests passed. Full-catalog desktop browsing verified color/artist/tag
 intersections, collection navigation, search, paging, previews and favorites.
-The physical-TV visual and idle-timer check remains pending while Plex is in use.
+On December 6, 2026, live C9 checks passed for News refresh (38 headlines),
+remote paging, article details and QR display. The full art browser loaded all
+2,913 Reframed works and remote thumbnails; search, artist/collection/tag/color
+filters, favorites, saved selections and previews were exercised. A remote-focus
+bug found during this check was fixed: arrows pass through Search without opening
+LG's keyboard; OK starts editing. LG consumes the first Back to dismiss its keyboard,
+and a second Back returns focus to the artwork grid. A second fix resumes art
+loading when a cached local image is ready before webOS presents the relaunched
+companion. Repeated local-art launches and automatic matte passed after the fix.
+
+A temporary one-minute Home idle timer launched a saved two-work selection;
+labels faded automatically, the slideshow advanced, and a remote key returned to
+Home. The original ten-minute timer, 120-second artwork interval, favorites and
+saved selection were restored. The stopped Home router was restarted and remained
+running during the checks; this was not a cold-boot test.
