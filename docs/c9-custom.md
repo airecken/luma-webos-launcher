@@ -184,3 +184,11 @@ settings capture was refreshed; all 512 launcher tests passed (two ignored), and
 the C9 ARM package was built and installed with preferences retained. On-TV remote
 checks confirmed Next video changes the clip and Full screen plays through LG's
 normal video pipeline, with a remote exit back to Luma.
+
+On December 7, the screensaver/wake routing fix was installed on the C9 with a
+root-router rollback backup and its source hash checked. With PlxNative playback
+paused (matching frames and playback time verified), LG's native screensaver was
+requested through its real power service. Gallery opened with Plex as its return
+app, stayed foreground for over 32 seconds without a Home launch, and a remote
+key dismissed it back to Plex. The router log contained the Gallery launch and
+no startup/wake launch during this cycle.
