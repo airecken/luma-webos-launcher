@@ -38,6 +38,7 @@ function fixture({ started = false, active = null, outcomes = [true] } = {}) {
     launches,
     timers,
     started: () => started,
+    rememberedActive: () => active,
     fire: () => {
       const [id, { fn }] = timers.entries().next().value;
       timers.delete(id);
@@ -76,6 +77,25 @@ test('a real standby-to-active transition opens Luma once', () => {
   assert.equal(f.timers.size, 1);
   f.fire();
   assert.equal(f.launches.length, 1);
+});
+test('native screensaver activation and dismissal do not open Home over paused media', () => {
+  const f = fixture({ started: true, active: true });
+  f.router.foreground({ foregroundAppInfo: [{ appId: 'com.beb.plxnative' }] });
+  f.router.power(power('Screen Saver'));
+  assert.equal(f.rememberedActive(), true);
+  f.router.foreground({
+    foregroundAppInfo: [{ appId: 'com.ammar027.lumen.gallery.c9test' }],
+  });
+  f.router.power(power('Active'));
+  f.router.power(power('Screen Off'));
+  f.router.power(power('Active'));
+  assert.equal(f.timers.size, 0);
+  assert.equal(f.launches.length, 0);
+  // A watcher restart during Gallery must retain the last real awake state.
+  const restarted = fixture({ started: true, active: f.rememberedActive() });
+  restarted.router.foreground(ready);
+  restarted.router.power(power('Active'));
+  assert.equal(restarted.timers.size, 0);
 });
 test('turning off or stopping cancels a pending launch', () => {
   const f = fixture();

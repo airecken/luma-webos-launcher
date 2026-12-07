@@ -139,6 +139,9 @@ function createStartupRouter(deps) {
     },
     power: function (reply) {
       if (!reply || reply.returnValue === false || typeof reply.state !== 'string') return;
+      // LG also reports 'Screen Saver' while the panel is still awake.
+      // Dismissing native idle for Gallery is not a standby/wake cycle.
+      if (reply.state !== 'Active' && reply.state !== 'Suspend') return;
       var next = reply.state === 'Active';
       if (next !== active) {
         cancel();

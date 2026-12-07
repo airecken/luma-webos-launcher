@@ -95,7 +95,9 @@ requests its own saver. The old Gallery app/flag is independent of that protecti
 The existing root hook `/var/lib/webosbrew/init.d/60-lumen-c9-home` continues to
 start `extras/c9/home-watch.js`. It redirects LG Home to our retained app identity,
 opens Luma after normal boot readiness and after a standby-to-Active transition,
-and avoids repeated launches after subscription/watcher restarts. It preserves
+and avoids repeated launches after subscription/watcher restarts. Only LG's
+`Suspend` state arms wake routing; `Screen Saver` and `Screen Off` do not. This
+prevents native-idle replacement with Gallery from opening Home over paused media. It preserves
 the one-shot native Home bypass. Do not enable a second takeover mechanism.
 
 Gallery is a separate installed app and remains managed by the existing router's
